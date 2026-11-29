@@ -1,100 +1,65 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState
-} from "react";
-
-import {
-  initKeycloak,
-  keycloak,
-  keycloakEnabled,
-  login,
-  logout
-} from "../../services/keycloak";
-
+import { createContext, useContext, useEffect, useState } from "react";
+import { initKeycloak, keycloak, keycloakEnabled, login, logout } from "../../services/keycloak";
 import { setAccessTokenProvider } from "../../services/candidateApi";
 
 type AuthContextValue = {
-  ready: boolean;
-  authenticated: boolean;
-  token?: string;
-  login: () => Promise<void>;
-  logout: () => Promise<void>;
+    ready: boolean;
+    authenticated: boolean;
+    token?: string;
+    subject?: string;
+    login: () => Promise<void>;
+    logout: () => Promise<void>;
 };
+const AuthContext = createContext<AuthContextValue>({ ready: false, authenticated: false, login, logout });
 
-const AuthContext = createContext<AuthContextValue>({
-  ready: false,
-  authenticated: false,
-  login,
-  logout
-});
-
-export function KeycloakProvider({
-                                   children
-                                 }: {
-  children: React.ReactNode;
-}) {
-  const [ready, setReady] = useState(false);
-  const [, refresh] = useState(0);
-
-  useEffect(() => {
-
-    if (!keycloakEnabled) {
-      setAccessTokenProvider(() => undefined);
-      setReady(true);
-      return;
-    }
-
-    setAccessTokenProvider(() => keycloak.token);
-
-    void initKeycloak()
-        .catch(() => {
-          console.error("Keycloak initialization failed");
-        })
-        .finally(() => setReady(true));
-
-    const timer = window.setInterval(() => {
-
-      if (!keycloak.authenticated) return;
-
-      void keycloak.updateToken(30)
-          .then(() => refresh((x) => x + 1))
-          .catch(() => undefined);
-
-    }, 20000);
-
-    return () => window.clearInterval(timer);
-
-  }, []);
-
-  return (
-      <AuthContext.Provider
-          value={{
-            ready,
-            authenticated:
-                keycloakEnabled &&
-                Boolean(keycloak.authenticated),
-            token: keycloakEnabled
-                ? keycloak.token
-                : undefined,
-            login: async () => {
-              if (!keycloakEnabled) {
-                throw new Error("Keycloak is disabled");
-              }
-
-              await login();
-            },
-            logout: async () => {
-              if (keycloakEnabled) {
-                await logout();
-              }
-            }
-          }}
-      >
-        {children}
-      </AuthContext.Provider>
-  );
+export function KeycloakProvider({ children }: { children: React.ReactNode }) {
+    const [ready, setReady] = useState(false);
+    const [usable, setUsable] = useState(false);
+    const [, refresh] = useState(0);
+    useEffect(() => {
+        if (!keycloakEnabled) {
+            setAccessTokenProvider(() => undefined);
+            setReady(true);
+            return;
+        }
+        let mounted = true;
+        const sync = () => {
+            if (!mounted) return;
+            setUsable(Boolean(keycloak.authenticated && keycloak.token && keycloak.tokenParsed?.sub));
+            refresh(n => n + 1);
+        };
+        const invalidate = () => { if (mounted) { setUsable(false); refresh(n => n + 1); } };
+        // The provider is the sole owner of these SDK lifecycle callbacks.
+        keycloak.onAuthSuccess = sync;
+        keycloak.onAuthRefreshSuccess = sync;
+        keycloak.onAuthLogout = invalidate;
+        keycloak.onAuthError = invalidate;
+        keycloak.onAuthRefreshError = invalidate;
+        keycloak.onTokenExpired = invalidate;
+        setAccessTokenProvider(() => keycloak.token);
+        void initKeycloak().then(sync).catch(invalidate).finally(() => { if (mounted) setReady(true); });
+        const timer = window.setInterval(() => {
+            if (!keycloak.authenticated) { invalidate(); return; }
+            void keycloak.updateToken(30).then(sync).catch(invalidate);
+        }, 20_000);
+        return () => {
+            mounted = false;
+            window.clearInterval(timer);
+            keycloak.onAuthSuccess = undefined;
+            keycloak.onAuthRefreshSuccess = undefined;
+            keycloak.onAuthLogout = undefined;
+            keycloak.onAuthError = undefined;
+            keycloak.onAuthRefreshError = undefined;
+            keycloak.onTokenExpired = undefined;
+        };
+    }, []);
+    const authenticated = keycloakEnabled && usable && Boolean(keycloak.authenticated && keycloak.token && keycloak.tokenParsed?.sub);
+    return <AuthContext.Provider value={{
+        ready, authenticated,
+        token: authenticated ? keycloak.token : undefined,
+        subject: authenticated ? keycloak.tokenParsed?.sub : undefined,
+        login: async () => { if (!keycloakEnabled) throw new Error("Keycloak is disabled"); await login(); },
+        logout: async () => { if (keycloakEnabled) { setUsable(false); await logout(); } },
+    }}>{children}</AuthContext.Provider>;
 }
-
 export const useKeycloak = () => useContext(AuthContext);

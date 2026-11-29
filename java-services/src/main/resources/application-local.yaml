@@ -10,6 +10,15 @@ spring:
     jdbc:
       initialize-schema: always
       platform: postgresql
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URL:http://localhost:8081/realms/welhire}
+          audiences:
+            - ${KEYCLOAK_API_AUDIENCE:welhire-b2c-java}
+
 app:
   session:
     secure-cookie: false
@@ -30,7 +39,30 @@ integrations:
       enabled: true
       mock-enabled: true
 
+    role-skills:
+      enabled: ${AI_ROLE_SKILLS_ENABLED:true}
+      mock-enabled: ${AI_ROLE_SKILLS_MOCK_ENABLED:true}
+
+    jd-parsing:
+      enabled: ${AI_JD_PARSING_ENABLED:true}
+      mock-enabled: ${AI_JD_PARSING_MOCK_ENABLED:true}
+
+    question-generation:
+      enabled: ${AI_QUESTION_GENERATION_ENABLED:true}
+      mock-enabled: ${AI_QUESTION_GENERATION_MOCK_ENABLED:true}
+
+    next-question:
+      enabled: true
+      mock: true
+
+    interview-analysis:
+      enabled: ${AI_INTERVIEW_ANALYSIS_ENABLED:true}
+      mock: ${AI_INTERVIEW_ANALYSIS_MOCK:true}
+
 logging:
   level:
     org.springframework.security: DEBUG
+    org.welhire.b2c.interview: DEBUG
+    org.welhire.b2c.shared.security: DEBUG
+    org.welhire.b2c.shared.config.SecurityConfiguration: DEBUG
 

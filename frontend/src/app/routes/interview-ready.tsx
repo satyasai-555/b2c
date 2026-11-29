@@ -6,7 +6,7 @@ export function meta() {
     { title: "Get Ready | WelHire" },
     {
       name: "description",
-      content: "Choose your answer mode and test your microphone.",
+      content: "Test your microphone and camera before starting your interview.",
     },
   ];
 }
