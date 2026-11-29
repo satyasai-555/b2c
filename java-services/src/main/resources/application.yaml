@@ -19,10 +19,10 @@ spring:
     representation:
       uuid: standard
 
-    data:
-      mongodb:
-        representation:
-          big-decimal: decimal128
+  data:
+    mongodb:
+      representation:
+        big-decimal: decimal128
 
   #JPA and hibernate config
   jpa:
@@ -30,9 +30,29 @@ spring:
     hibernate:
       ddl-auto: validate
 
+  #Security and Keycloak config
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URL}
+          audiences:
+            - ${KEYCLOAK_API_AUDIENCE}
+
+  #MultiPart File upload limits
+  servlet:
+    multipart:
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:5MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:6MB}
+
 app:
   session:
     secure-cookie: true
+
+  #Keycloak config
+  security:
+    keycloak:
+      candidate-role: ${KEYCLOAK_CANDIDATE_ROLE:candidate}
 
   #Guest session Lifetime
   guest:
@@ -45,6 +65,11 @@ app:
       cv-container: ${B2C_AZURE_CV_CONTAINER}
       upload-url-lifetime: 10m
       operation-timeout: 30s
+      recording-container: ${AZURE_RECORDING_CONTAINER:interview-recordings}
+      recording-upload-url-lifetime: ${AZURE_RECORDING_UPLOAD_URL_LIFETIME:PT30M}
+      recording-finalization-window: ${AZURE_RECORDING_FINALIZATION_WINDOW:PT30M}
+      recording-max-audio-bytes: ${AZURE_RECORDING_MAX_AUDIO_BYTES:52428800}
+      recording-max-video-bytes: ${AZURE_RECORDING_MAX_VIDEO_BYTES:524288000}
 
   #max CV size allowed to upload (5 mb)
   cv:
@@ -96,3 +121,65 @@ integrations:
 
       auth-header: ${AI_CV_ANALYSIS_AUTH_HEADER:}
       auth-value: ${AI_CV_ANALYSIS_AUTH_VALUE:}
+
+    role-skills:
+      enabled: ${AI_ROLE_SKILLS_ENABLED:false}
+      mock-enabled: ${AI_ROLE_SKILLS_MOCK_ENABLED:false}
+      base-url: ${AI_ROLE_SKILLS_BASE_URL:}
+      path: ${AI_ROLE_SKILLS_PATH:}
+      connect-timeout: ${AI_ROLE_SKILLS_CONNECT_TIMEOUT:5s}
+      read-timeout: ${AI_ROLE_SKILLS_READ_TIMEOUT:60s}
+      connection-request-timeout: ${AI_ROLE_SKILLS_CONNECTION_REQUEST_TIMEOUT:5s}
+      max-connections: ${AI_ROLE_SKILLS_MAX_CONNECTIONS:50}
+      max-connections-per-route: ${AI_ROLE_SKILLS_MAX_CONNECTIONS_PER_ROUTE:20}
+
+    #JD parsing integration
+    jd-parsing:
+      enabled: ${AI_JD_PARSING_ENABLED:false}
+      mock-enabled: ${AI_JD_PARSING_MOCK_ENABLED:false}
+
+      base-url: ${AI_JD_PARSING_BASE_URL:}
+      path: ${AI_JD_PARSING_PATH:/jd_parsing_main/}
+
+      connect-timeout-ms: ${AI_JD_PARSING_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${AI_JD_PARSING_READ_TIMEOUT_MS:120000}
+      connection-request-timeout-ms: ${AI_JD_PARSING_CONNECTION_REQUEST_TIMEOUT_MS:5000}
+
+      max-connections: ${AI_JD_PARSING_MAX_CONNECTIONS:50}
+      max-connections-per-route: ${AI_JD_PARSING_MAX_CONNECTIONS_PER_ROUTE:20}
+
+    #Question Generation integration
+    question-generation:
+      enabled: ${AI_QUESTION_GENERATION_ENABLED:false}
+      mock-enabled: ${AI_QUESTION_GENERATION_MOCK_ENABLED:false}
+
+      base-url: ${AI_QUESTION_GENERATION_BASE_URL:}
+
+      role-based-path: ${AI_QUESTION_GENERATION_ROLE_BASED_PATH:}
+      jd-based-path: ${AI_QUESTION_GENERATION_JD_BASED_PATH:}
+
+      connect-timeout-ms: ${AI_QUESTION_GENERATION_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${AI_QUESTION_GENERATION_READ_TIMEOUT_MS:120000}
+      connection-request-timeout-ms: ${AI_QUESTION_GENERATION_CONNECTION_REQUEST_TIMEOUT_MS:5000}
+
+      max-connections: ${AI_QUESTION_GENERATION_MAX_CONNECTIONS:50}
+      max-connections-per-route: ${AI_QUESTION_GENERATION_MAX_CONNECTIONS_PER_ROUTE:20}
+
+    #Next Question API
+    next-question:
+      enabled: ${AI_NEXT_QUESTION_ENABLED:false}
+      mock: ${AI_NEXT_QUESTION_MOCK:false}
+      endpoint: ${AI_NEXT_QUESTION_ENDPOINT:}
+
+    #Interview Analysis integration
+    interview-analysis:
+      enabled: ${AI_INTERVIEW_ANALYSIS_ENABLED:false}
+      mock: ${AI_INTERVIEW_ANALYSIS_MOCK:false}
+      endpoint: ${AI_INTERVIEW_ANALYSIS_ENDPOINT:}
+      response-timeout: ${AI_INTERVIEW_ANALYSIS_RESPONSE_TIMEOUT:PT120S}
+  #Azure STT integration
+  azure:
+    speech:
+      enabled: ${AZURE_SPEECH_ENABLED:false}
+      subscription-key: ${AZURE_SPEECH_SUBSCRIPTION_KEY:}
+      region: ${AZURE_SPEECH_REGION:}

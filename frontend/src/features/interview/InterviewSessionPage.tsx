@@ -1,298 +1,268 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { isSessionInput, type SessionInput } from "./voice-types";
-import { useVoiceRecorder } from "../../hooks/useVoiceRecorder";
-import { useLocalTranscription } from "../../hooks/useLocalTranscription";
-import { Clock3, LogOut, X } from "lucide-react";
-import InterviewReportPage from "../report/InterviewReportPage";
+import { Clock3, LogOut } from "lucide-react";
 import InterviewHeader from "../../components/layout/InterviewHeader";
-import { useCandidateSession } from "../../hooks/useCandidateSession";
+import { useKeycloak } from "../../components/auth/KeycloakProvider";
+import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
+import SessionLeaseNotice from "./safety/SessionLeaseNotice";
+import { useSessionLease } from "./safety/useSessionLease";
+import { executionNavigationRisk } from "./safety/interviewSafety";
+import { interviewApiClient } from "../../services/interviewApiClient";
+import { captureSettled, completeInterview, completionReady, evaluationUrl } from "./interviewCompletion";
+import { readSessionId } from "./readySession";
+import { safeInterviewError } from "./useReadySession";
+import { clearExecutionHandoff, readExecutionHandoff } from "./executionHandoff";
+import { buildAnswer, canTerminate, elapsedLabel, endExecution, isActive, loadExecution, MAX_ANSWER_LENGTH, sameQuestion, sendAnswer, submissionResolved } from "./interviewExecution";
+import SpeechControls from "./speech/SpeechControls";
+import RecordingPanel from "./recording/RecordingPanel";
+import RecordingUploadPanel from "./recording/RecordingUploadPanel";
+import { RecordingUpload, initialUpload, uploadsVerified } from "./recording/recordingUpload";
+import { useInterviewCapture } from "./recording/useInterviewCapture";
+import type { ExecutionSnapshot } from "./interviewExecution";
+import type { InterviewAnswerRequest, InterviewProgressResponse } from "./types/interviewSession";
 
 const panel = "rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm";
 const button = "rounded-xl bg-[#534db6] px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40";
 const secondary = "rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-[#262665] disabled:opacity-40";
-type Answer = { question: string; text: string; audio: Blob | null };
-function AudioReview({ blob, index }: { blob: Blob; index: number }) {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    const next = URL.createObjectURL(blob); setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [blob]);
-  const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
-  return <div className="my-4 space-y-3">
-    <audio aria-label={`Answer ${index} recording`} controls src={url} className="w-full" />
-    <a className="text-sm font-semibold text-brand underline" href={url} download={`answer-${index}.${extension}`}>Download recording</a>
-  </div>;
-}
+
 export default function InterviewSessionPage() {
   const location = useLocation();
-  const input: unknown = location.state;
-  if (!isSessionInput(input)) return <main className="wrap py-16">
-    <h1 className="text-3xl font-bold">Prepare your interview first</h1>
-    <Link className="primary mt-6" to="/interview/setup">Go to setup</Link>
+  const auth = useKeycloak();
+  const id = readSessionId(location.search);
+  const subject = auth.authenticated ? auth.subject : undefined;
+  if (!id || !auth.ready || !subject) return <main className="wrap py-16">
+    <h1 className="heading">Interview session</h1>
+    <p role="status">{!id ? "A valid interview session ID is required." : !auth.ready ? "Checking authentication…" : "Sign in with your candidate account to continue."}</p>
+    <Link className="primary mt-6" to="/">Return home</Link>
   </main>;
-  return <Session key={location.key} input={input} />;
+  return <Execution key={`${subject}:${id}:${location.key}`} id={id} subject={subject} />;
 }
-function Session({ input }: { input: SessionInput }) {
-  const { user } = useCandidateSession();
-  const { setup, deviceId } = input;
-  const [index, setIndex] = useState(0);
+
+function Execution({ id, subject }: { id: string; subject: string }) {
+  const lease = useSessionLease(id);
+  const ownsSession = lease.status === "held";
+  const [handoff] = useState(() => readExecutionHandoff(subject, id));
+  const { capture, state: recording } = useInterviewCapture();
+  const [uploadState, setUploadState] = useState(initialUpload);
+  const [upload] = useState(() => new RecordingUpload(setUploadState));
+  useEffect(() => { upload.activate(); return () => upload.dispose(); }, [upload]);
+  const [snapshot, setSnapshot] = useState<ExecutionSnapshot | null>(null);
+  const [busy, setBusy] = useState<"check" | "answer" | "terminate" | "complete" | null>("check");
+  const [checked, setChecked] = useState(false);
+  const [allowed, setAllowed] = useState(false);
+  const [unresolved, setUnresolved] = useState(false);
   const [text, setText] = useState("");
-  const [answers, setAnswers] = useState<Answer[]>([]);
-  const [complete, setComplete] = useState(false);
+  const [speechBusy, setSpeechBusy] = useState(false);
+  const speechLock = useRef(false);
+  const updateSpeechBusy = useCallback((value: boolean) => { speechLock.current = value; setSpeechBusy(value); }, []);
   const [error, setError] = useState("");
-  const [elapsed, setElapsed] = useState(0);
-  const recorder = useVoiceRecorder(deviceId);
-  const transcription = useLocalTranscription();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const alive = useRef(true);
-  const attempt = useRef(0);
-  const lock = useRef(false);
-  const mountedAt = useRef<number | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const active = recorder.status !== "idle";
-  const blocked = active || transcription.busy;
-  const questions = [
-    `Tell me about a project relevant to a ${setup.role} role. What was your contribution and its outcome?`,
-    `How have you applied ${setup.skills[0]} to solve a practical problem?`,
-    `Describe a difficult trade-off you made. How did you decide what to prioritize?`,
-    `Tell me about feedback from a teammate or stakeholder. How did you respond?`,
-    `How would you measure whether your work was successful, and what would you improve?`,
-  ];
+  const [now, setNow] = useState(() => Date.now());
+  const request = useRef<AbortController | null>(null);
+  const baseline = useRef<InterviewProgressResponse | null>(null);
+  const initialChecked = useRef(false);
+  const sent = useRef<InterviewAnswerRequest | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  const check = useCallback(async () => {
+    if (request.current || speechLock.current || upload.state.busy) return;
+    const controller = new AbortController(); request.current = controller;
+    setBusy("check"); setChecked(false); setError(""); setConfirmEnd(false);
+    try {
+      const result = await loadExecution(interviewApiClient, id, controller.signal);
+      if (controller.signal.aborted) return;
+      const progress = result.progress;
+      if (progress && baseline.current && (progress.answeredQuestions < baseline.current.answeredQuestions
+          || (baseline.current.status === "IN_PROGRESS" && progress.status === "STARTED")
+          || (baseline.current.allQuestionsAnswered && !progress.allQuestionsAnswered))) {
+        throw new Error("Interview progress moved backwards.");
+      }
+      if (!initialChecked.current) {
+        initialChecked.current = true;
+        setAllowed(!!handoff && progress?.status === "STARTED" && !progress.nextQuestionDecisionPending
+            && !progress.allQuestionsAnswered && sameQuestion(handoff.start.firstQuestion, progress.currentQuestion));
+      } else if (progress && baseline.current && !sent.current
+          && !progress.allQuestionsAnswered && (progress.nextQuestionDecisionPending
+              || !sameQuestion(baseline.current.currentQuestion, progress.currentQuestion))) {
+        // A different tab or interrupted run changed progress. Do not adopt it silently.
+        setAllowed(false); setText("");
+      }
+      if (sent.current && progress && submissionResolved(progress, sent.current)) {
+        sent.current = null; setUnresolved(false); setText("");
+      }
+      if (!progress) {
+        sent.current = null; setUnresolved(false); setText(""); setAllowed(false);
+      }
+      baseline.current = progress;
+      setSnapshot(result); setChecked(true);
+    } catch (cause) {
+      if (!controller.signal.aborted) { setSnapshot(null); setError(safeInterviewError(cause)); }
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(null); }
+    }
+  }, [id, handoff, upload]);
+
   useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; attempt.current++; };
-  }, []);
+    clearExecutionHandoff(handoff);
+    void check();
+    return () => {
+      const current = request.current; request.current = null; current?.abort();
+    };
+  }, [check, handoff]);
+
+  const progress = snapshot?.progress ?? null;
+  const status = progress?.status ?? snapshot?.session.status;
+  const active = status !== undefined && isActive(status);
+  const terminal = checked && (status === "COMPLETED" || status === "TERMINATED");
+  async function uploadRecordings() {
+    const result = capture.completed;
+    if (!lease.held() || !terminal || !result || request.current || upload.state.busy) return;
+    await upload.run(interviewApiClient, id, result);
+    if (uploadsVerified(upload.state)) capture.releaseUploaded();
+  }
+  const completable = ownsSession && checked && completionReady(snapshot) && !busy && !speechBusy && !unresolved && captureSettled(recording.phase) && !uploadState.busy;
+  const answer = buildAnswer(progress, text);
+  const canSubmit = ownsSession && checked && allowed && !unresolved && !busy && !speechBusy && recording.phase === "recording" && answer !== null;
+  const terminable = ownsSession && checked && status !== undefined && canTerminate(status) && !busy && !speechBusy && recording.phase !== "acquiring" && recording.phase !== "stopping";
   useEffect(() => {
-    if (complete) return;
-    mountedAt.current ??= performance.now();
-    const timer = setInterval(() => setElapsed(Math.floor((performance.now() - mountedAt.current!) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, [complete]);
+    if (!checked) return;
+    if (status === "TERMINATED") capture.stop("terminated");
+    else if (progress?.allQuestionsAnswered) capture.stop("answered");
+    else if (!active || !allowed) capture.interrupt();
+  }, [checked, active, allowed, status, progress?.allQuestionsAnswered, capture]);
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
+    if (!active) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [active]);
   useEffect(() => {
     if (confirmEnd) dialog.current?.showModal(); else dialog.current?.close();
   }, [confirmEnd]);
-  async function transcribe() {
-    if (!recorder.blob || lock.current) return;
-    lock.current = true;
-    const request = ++attempt.current;
-    setError("");
+
+  async function submit() {
+    if (!lease.held() || !snapshot || !answer || !canSubmit || request.current || sent.current || speechLock.current || capture.state.phase !== "recording") return;
+    const controller = new AbortController(); request.current = controller;
+    sent.current = answer; setUnresolved(true); setBusy("answer"); setError(""); setChecked(false);
     try {
-      const result = await transcription.transcribe(recorder.blob);
-      if (!alive.current || request !== attempt.current) return;
-      setText(result);
-      if (!result) setError("No words were recognized. Retry the recording.");
+      const next = await sendAnswer(interviewApiClient, snapshot, text, controller.signal);
+      if (controller.signal.aborted) return;
+      baseline.current = next;
+      setSnapshot({ session: snapshot.session, progress: next }); setChecked(true);
+      if (submissionResolved(next, answer)) {
+        sent.current = null; setUnresolved(false); setText("");
+      }
     } catch (cause) {
-      if (alive.current && request === attempt.current) setError(cause instanceof Error ? cause.message : "Transcription failed.");
-    } finally { if (request === attempt.current) lock.current = false; }
+      if (!controller.signal.aborted) {
+        setError(safeInterviewError(cause));
+        // Same token after a failed AI request does not prove AI did not process it.
+        // Never automatically or blindly resend; only a verified advance unlocks input.
+        setSnapshot(null);
+      }
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(null); }
+    }
   }
-  function cancelTranscription() {
-    attempt.current++; lock.current = false; transcription.cancel(); setError("");
+
+  async function complete() {
+    if (!lease.held() || !snapshot || !completable || request.current || speechLock.current || upload.state.busy || !captureSettled(capture.state.phase)) return;
+    if (!capture.completed && capture.state.phase !== "uploaded" && !window.confirm("Recordings are unavailable. Complete your answered interview without verified recordings?")) return;
+    const controller = new AbortController(); request.current = controller;
+    setBusy("complete"); setChecked(false); setError(""); setAllowed(false);
+    try {
+      const result = await completeInterview(interviewApiClient, snapshot, controller.signal);
+      if (controller.signal.aborted) return;
+      baseline.current = null; sent.current = null;
+      setSnapshot(result); setUnresolved(false); setText(""); setChecked(true);
+    } catch (cause) {
+      if (!controller.signal.aborted) { setSnapshot(null); setError(safeInterviewError(cause)); }
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(null); }
+    }
   }
-  function saveAnswer(finish: boolean) {
-    if (blocked) return;
-    const hasAnswer = !!text.trim() || !!recorder.blob;
-    if (hasAnswer) setAnswers(previous => [...previous, { question: questions[index], text: text.trim(), audio: recorder.blob }]);
-    recorder.reset(); setText(""); setError("");
-    if (finish || index === questions.length - 1) { setComplete(true); transcription.cancel(); }
-    else setIndex(previous => previous + 1);
-    setConfirmEnd(false);
+
+  async function terminate() {
+    if (!lease.held() || !snapshot || !terminable || !confirmEnd || request.current || speechLock.current) return;
+    const controller = new AbortController(); request.current = controller;
+    setBusy("terminate"); setChecked(false); setError(""); setConfirmEnd(false); setAllowed(false);
+    try {
+      const result = await endExecution(interviewApiClient, snapshot, controller.signal);
+      if (controller.signal.aborted) return;
+      sent.current = null; baseline.current = null;
+      setSnapshot(result); setText(""); setUnresolved(false); setAllowed(false); setChecked(true);
+    } catch (cause) {
+      if (!controller.signal.aborted) { setSnapshot(null); setError(safeInterviewError(cause)); }
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(null); }
+    }
   }
-  function downloadTranscript() {
-    const content = answers.map((a, i) => `${i + 1}. ${a.question}\n\n${a.text || "[Audio only: transcript not supplied]"}`).join("\n\n---\n\n");
-    const url = URL.createObjectURL(new Blob([`${setup.role}\nPractice interview — no AI assessment\n\n${content}`], { type: "text/plain;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = "interview-transcript.txt"; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  const time = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
-  if (complete) {
-  return (
-    <InterviewReportPage
-      setup={setup}
-      answers={answers}
-      totalQuestions={questions.length}
-      elapsedSeconds={elapsed}
-      onDownloadTranscript={downloadTranscript}
-      candidateName={user?.name}
-      candidateInitials={user?.initials}
-    />
-  );
-}
+
+  const q = ownsSession && checked && allowed && !progress?.nextQuestionDecisionPending && !unresolved ? progress?.currentQuestion : null;
+  const time = elapsedLabel(snapshot?.session.startedAt ?? null, now);
+  const title = snapshot?.session.targetRole || (snapshot?.session.interviewType === "JD_BASED" ? "JD Based interview" : "Your interview");
+  const navigationRisk = executionNavigationRisk({ active: ownsSession && (active || (allowed && !terminal)), requestPending: busy !== null, unresolved, speechBusy, uploadBusy: uploadState.busy, phase: recording.phase });
   return <div className="min-h-screen bg-[#f8faff] text-[#202052]">
-    <InterviewHeader
-  candidateName={user?.name}
-  initials={user?.initials}
-  onBack={blocked ? undefined : () => setConfirmEnd(true)}
-/>
+    <InterviewNavigationGuard active={navigationRisk} />
+    <InterviewHeader onBack={terminable ? () => setConfirmEnd(true) : undefined} />
     <main className="wrap py-8">
+      <SessionLeaseNotice status={lease.status} retry={() => { setChecked(false); lease.retry(); }} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-widest text-brand">Interview practice</p>
-          <h1 className="mt-2 text-3xl font-bold">{complete ? "Your answers are ready to review" : setup.role}</h1></div>
-        <span className="rounded-full border border-indigo-100 bg-white px-4 py-2 text-sm">Session time {time}</span>
+        <div><p className="text-xs font-bold uppercase tracking-widest text-brand">Interview practice</p><h1 className="mt-2 text-3xl font-bold">{title}</h1></div>
+        {active && <span className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-4 py-2 text-sm"><Clock3 size={16} aria-hidden="true" /> Session time {time}</span>}
       </div>
-      {complete ? <section className={panel}>
-        <h2 className="text-xl font-bold">{answers.length} of 5 answers saved for this session</h2>
-        <p className="my-3 text-sm leading-7 text-slate-600">Download your answers before leaving. Recordings and transcripts are held in memory only. AI assessment and scores are not connected yet.</p>
-        <button className={button} onClick={downloadTranscript}>Download transcript</button>
-        <div className="mt-6 space-y-4">{answers.map((answer, i) => <details className="rounded-xl border border-indigo-100 p-5" key={i} open={i === 0}>
-          <summary className="cursor-pointer font-semibold">{i + 1}. {answer.question}</summary>
-          <p className="mt-4 whitespace-pre-wrap leading-7 text-slate-600">{answer.text || "Audio answer — no transcript supplied."}</p>
-          {answer.audio && <AudioReview blob={answer.audio} index={i + 1} />}
-        </details>)}</div>
-        <Link className="mt-8 inline-block font-semibold text-brand underline" to="/interview/setup">Set up another interview (clears these answers)</Link>
-      </section> : <div className="grid items-start gap-6 xl:grid-cols-[240px_minmax(0,1fr)_260px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[240px_minmax(0,1fr)_260px]">
         <aside className={panel}>
           <h2 className="text-xl font-bold">Your interview</h2>
-          <p className="mt-4 font-semibold">{setup.role}</p><p className="mt-2 text-sm text-slate-500">5 practice questions · English voice transcription</p>
-          <div className="mt-6 flex flex-wrap gap-2">{setup.skills.map(skill => <span className="rounded-full bg-violet-50 px-3 py-1 text-xs" key={skill}>{skill}</span>)}</div>
-          <p className="mt-6 text-sm leading-7 text-slate-600">Use real examples. Explain your contribution, your reasoning, and the result.</p>
+          <p className="mt-4 text-sm">{snapshot?.session.totalQuestions ?? "—"} main questions</p>
+          <div className="mt-4 flex flex-wrap gap-2">{snapshot?.session.selectedSkills.map(skill => <span className="rounded-full bg-violet-50 px-3 py-1 text-xs" key={skill}>{skill}</span>)}</div>
+          <p className="mt-6 text-sm leading-7 text-slate-600">Use real examples. Explain your contribution, reasoning and result.</p>
+          <RecordingPanel state={recording} canStart={ownsSession && !!handoff && checked && allowed && active && !busy && !unresolved && !progress?.allQuestionsAnswered && !progress?.nextQuestionDecisionPending}
+                          canStop={true} onStart={() => { if (lease.held() && !request.current && !speechLock.current && checked && allowed && active && !unresolved && !progress?.allQuestionsAnswered && !progress?.nextQuestionDecisionPending) void capture.start(handoff?.microphoneDeviceId ?? null, handoff?.cameraDeviceId ?? null); }}
+                          onStop={() => capture.interrupt()} onCancel={() => capture.cancelAcquisition()} />
+          {(recording.phase === "ready" || recording.phase === "uploaded") && <RecordingUploadPanel state={uploadState} terminal={terminal} enabled={ownsSession && !busy} onUpload={() => void uploadRecordings()} onCancel={() => upload.cancel()} />}
         </aside>
-        <section className={`${panel} min-w-0`}>
+        <section className={`${panel} min-w-0`} aria-busy={busy !== null}>
           <div className="mb-6 rounded-xl bg-linear-to-br from-sky-100 to-indigo-100 px-6 py-8 text-center">
             <div aria-hidden="true" className="mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full border-4 border-white bg-[#242567] text-3xl text-sky-300">✦</div>
             <h2 className="text-xl font-bold">Take your time. Tell your story.</h2>
-            <p className="mt-2 text-sm">Practice questions · Local AI transcription</p>
+            <p className="mt-2 text-sm">Use Azure Speech or type your answer while interview recording is active.</p>
           </div>
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs">Question {index + 1} of 5</span>
-          <h2 className="my-5 text-xl font-bold leading-8">{questions[index]}</h2>
-          <div className="mb-5 rounded-xl border border-sky-100 bg-sky-50 p-5">
-            <p className="mb-4 text-sm leading-6">Record in English, then transcribe. Audio stays on this device. First transcription downloads the model. The recording window is 3 minutes, including pauses.</p>
-            <div className="flex flex-wrap gap-3">
-              {recorder.status === "idle" && <button className={button} disabled={transcription.busy} onClick={() => { setError(""); void recorder.start(); }}>{recorder.blob ? "Replace recording" : "Record answer"}</button>}
-              {recorder.status === "requesting" && <button className={secondary} onClick={recorder.reset}>Cancel microphone request</button>}
-              {(recorder.status === "recording" || recorder.status === "paused") && <>
-                <button className={secondary} onClick={recorder.togglePause}>{recorder.status === "paused" ? "Resume recording" : "Pause recording"}</button>
-                <button className={button} onClick={recorder.stop}>Stop recording</button>
-              </>}
-            </div>
-            <p role="status" className="mt-3 text-sm font-semibold">{recorder.status === "recording" ? "● Recording your answer" : recorder.status === "paused" ? "Recording paused" : recorder.status === "requesting" ? "Waiting for microphone permission…" : recorder.status === "stopping" ? "Saving audio…" : "Microphone off"}</p>
+          {error && <p role="alert" className="my-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+          {busy && <p role="status" className="my-4 text-sm">{busy === "check" ? "Checking interview status…" : busy === "answer" ? "Submitting your answer and determining the next question…" : busy === "complete" ? "Completing your interview…" : "Terminating interview…"}</p>}
+          {checked && status === "TERMINATED" && <p role="status">This interview has been terminated. No evaluation is generated.</p>}
+          {checked && status === "COMPLETED" && <div className="rounded-xl bg-emerald-50 p-5 space-y-3"><h3 className="text-lg font-bold">Interview completed</h3><p className="text-sm">{uploadsVerified(uploadState) ? "Your recordings have been verified." : recording.phase === "ready" ? "Upload and verify your recordings before continuing to evaluation." : "Recording verification is not confirmed on this page."}</p>
+            {captureSettled(recording.phase) && !uploadState.busy && !busy && <Link className="inline-block rounded-xl bg-[#534db6] px-5 py-3 font-semibold text-white" to={evaluationUrl(id)} onClick={event => {
+              if (request.current || upload.state.busy || (!uploadsVerified(upload.state) && recording.phase !== "ready" && !window.confirm("Recording verification is not confirmed. Continue to evaluation? Any recordings still in this browser will be lost."))) event.preventDefault();
+            }}>Continue to evaluation</Link>}</div>}
+          {checked && progress?.allQuestionsAnswered && <div className="rounded-xl bg-emerald-50 p-5"><h3 className="text-lg font-bold">All interview questions answered</h3><p className="mt-2 text-sm">The backend has confirmed the end of questions. Complete your interview after recording finalization.</p><button type="button" className={`${button} mt-4`} disabled={!completable} onClick={() => void complete()}>Complete interview</button></div>}
+          {checked && active && !allowed && !progress?.allQuestionsAnswered && <p role="status" className="my-4 text-sm">This interview was not opened through a fresh Ready-screen handoff, or its state has changed. Automatic resumption is disabled. You may check its status or terminate it explicitly.</p>}
+          {checked && active && progress?.nextQuestionDecisionPending && <p role="status" className="my-4 text-sm">The next question is being determined. Check status manually; do not submit again.</p>}
+          {unresolved && !busy && !progress?.allQuestionsAnswered && <p role="alert" className="my-4 text-sm">The previous submission is not confirmed. Check status to see whether the backend advanced. If it remains unchanged, do not resend; contact support or explicitly terminate the interview.</p>}
+          {q && <form onSubmit={event => { event.preventDefault(); void submit(); }}>
+            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs">Main question {q.sequenceNumber} of {progress?.totalQuestions}{q.followUp ? " · Follow-up" : ""}</span>
+            <h2 className="my-5 whitespace-pre-wrap break-words text-xl font-bold leading-8">{q.question}</h2>
+            {recording.phase === "recording" && <SpeechControls key={q.answerToken} sessionId={id} question={q.question} acquireMicrophone={() => capture.cloneMicrophone()} answer={text} onAnswer={setText} onBusy={updateSpeechBusy} />}
+            <label htmlFor="interview-answer" className="font-semibold">Your answer</label>
+            <textarea id="interview-answer" className="mt-2 min-h-40 w-full rounded-xl border border-indigo-200 p-4" value={text} onChange={event => setText(event.target.value)} maxLength={MAX_ANSWER_LENGTH} disabled={busy !== null || speechBusy || recording.phase !== "recording"} placeholder="Type or dictate your answer…" />
+            <p className="mt-1 text-right text-xs text-slate-500">{text.length} / {MAX_ANSWER_LENGTH} characters</p>
+            <button type="submit" className={`${button} mt-4`} disabled={!canSubmit}>Submit answer</button>
+          </form>}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button type="button" className={secondary} disabled={busy !== null || uploadState.busy || speechBusy || recording.phase === "acquiring" || recording.phase === "stopping"} onClick={() => void check()}>Check interview status</button>
+            {status && ["COMPLETED", "TERMINATED"].includes(status) && checked && recording.phase !== "stopping" && recording.phase !== "recording" && !uploadState.busy && <Link to="/" className="font-semibold text-brand underline">Return home</Link>}
           </div>
-          {recorder.error && <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{recorder.error}</p>}
-          {recorder.blob && <>
-            <AudioReview blob={recorder.blob} index={index + 1} />
-            <button className={secondary} disabled={blocked} onClick={() => void transcribe()}>Transcribe recording</button>
-          </>}
-          {transcription.busy && <div role="status" className="my-4 rounded-xl bg-violet-50 p-4 text-sm">
-            <p>{transcription.message}</p><button className="mt-3 font-semibold underline" onClick={cancelTranscription}>Cancel transcription</button>
-          </div>}
-          {error && <p role="alert" className="my-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error} Your audio remains available. Please record again if needed.</p>}
-          <div className="mt-6 min-h-36 rounded-xl border border-indigo-100 bg-slate-50 p-4" aria-live="polite"><p className="mb-2 text-sm font-semibold">Transcript</p><p className="whitespace-pre-wrap text-base leading-7 text-slate-600">{text || "Your transcript will appear here after recording."}</p></div>
-          <p className="mt-2 text-xs leading-6 text-slate-500">Review names, technical terms, and numbers. AI transcription can make mistakes. Replacing audio does not delete your edited text.</p>
-          <div className="mt-6 flex flex-wrap justify-between gap-3">
-            <button
-  type="button"
-  disabled={blocked}
-  onClick={() => setConfirmEnd(true)}
-  className="inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl border border-[#4169ff] bg-[#f5faff] px-6 py-3 text-lg font-semibold text-[#202b78] transition hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
->
-  <LogOut size={22} strokeWidth={1.8} aria-hidden="true" />
-  End interview
-</button>
-            <button className={button} disabled={blocked || (!text.trim() && !recorder.blob)} onClick={() => saveAnswer(false)}>{index === 4 ? "Finish and review" : "Save and next question"}</button>
-          </div>
-          {active && <p className="mt-3 text-xs text-slate-500">Stop recording before continuing or ending the interview.</p>}
         </section>
         <aside className={panel}>
-          <h2 className="font-bold">Question progress · {index + 1}/5</h2>
-          <div className="my-4 flex gap-2" aria-label={`${answers.length} answers saved`}>{questions.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < index ? "bg-emerald-500" : i === index ? "bg-indigo-500" : "bg-slate-100"}`} />)}</div>
-          <p className="text-sm leading-7 text-slate-600">These are practice prompts, not AI-generated questions. No scores or skill assessments are calculated in this version.</p>
-          <div className="mt-6 rounded-xl bg-sky-50 p-4 text-sm leading-7">Your recordings are not uploaded. Download audio and transcripts before refreshing or leaving.</div>
+          <h2 className="text-xl font-bold">Progress</h2>
+          <p className="mt-4 text-sm">{checked ? status ?? "Unavailable" : "Checking required"}</p>
+          {checked && progress && <><p className="mt-3 text-sm">{progress.answeredQuestions} of {progress.totalQuestions} main questions answered</p><progress aria-label="Main questions answered" className="mt-2 w-full" value={progress.answeredQuestions} max={progress.totalQuestions} /></>}
+          <button type="button" className={`${secondary} mt-6 inline-flex items-center gap-2`} disabled={!terminable} onClick={() => setConfirmEnd(true)}><LogOut size={18} aria-hidden="true" /> End interview</button>
         </aside>
-      </div>}
-      <dialog
-  ref={dialog}
-  onCancel={() => setConfirmEnd(false)}
-  aria-labelledby="end-title"
-  aria-describedby="end-description"
-  className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-2xl border border-[#dce3ef] bg-white p-5 font-['Roboto',sans-serif] text-[#202b78] shadow-2xl backdrop:bg-slate-950/40 sm:p-6"
->
-  <div className="flex items-start justify-between">
-    <span className="grid size-14 place-items-center rounded-2xl border border-[#c9e2ff] bg-[#eaf5ff] text-[#4169ff]">
-      <LogOut size={28} strokeWidth={1.7} aria-hidden="true" />
-    </span>
-
-    <button
-      type="button"
-      onClick={() => setConfirmEnd(false)}
-      aria-label="Close end interview confirmation"
-      className="rounded-lg p-2 text-[#4569b4] transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-    >
-      <X size={20} aria-hidden="true" />
-    </button>
-  </div>
-
-  <h2
-    id="end-title"
-    className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl"
-  >
-    End interview?
-  </h2>
-
-  <p
-    id="end-description"
-    className="mt-2 text-sm leading-6 text-[#4569b4] sm:text-base"
-  >
-    Ending now will stop this interview session.
-  </p>
-
-  <section
-    aria-label="Current interview"
-    className="mt-5 rounded-xl border border-[#c9ddff] bg-[#f5faff] p-4"
-  >
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h3 className="text-base font-bold sm:text-lg">
-          {setup.role}
-        </h3>
-
-        <p className="mt-1 text-xs text-[#4569b4] sm:text-sm">
-          Question {index + 1} of {questions.length}
-        </p>
       </div>
-
-      <span className="inline-flex items-center gap-2 font-semibold">
-        <Clock3
-          size={18}
-          className="text-[#4569b4]"
-          aria-hidden="true"
-        />
-        {time}
-      </span>
-    </div>
-
-    <div className="my-4 border-t border-[#c9ddff]" />
-
-    <p className="text-xs leading-6 text-[#4569b4] sm:text-sm">
-      Your saved responses and current answer will be available for
-      review. Unanswered questions will be omitted.
-    </p>
-  </section>
-
-  <div className="mt-6 grid gap-3 sm:grid-cols-[1.35fr_1fr]">
-    <button
-      type="button"
-      autoFocus
-      onClick={() => setConfirmEnd(false)}
-      className="min-h-12 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-base"
-    >
-      Continue interview
-    </button>
-
-    <button
-      type="button"
-      onClick={() => saveAnswer(true)}
-      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#4169ff] bg-white px-4 py-3 text-sm font-bold transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-base"
-    >
-      <LogOut size={19} strokeWidth={1.8} aria-hidden="true" />
-      End interview
-    </button>
-  </div>
-</dialog>
     </main>
+    <dialog ref={dialog} onCancel={event => { event.preventDefault(); setConfirmEnd(false); }} className="m-auto max-w-md rounded-2xl bg-white p-6 text-[#202052] shadow-xl backdrop:bg-black/40">
+      <h2 className="text-xl font-bold">Terminate this interview?</h2>
+      <p className="my-4 text-sm">This ends the interview permanently. It is not the same as successful completion, and no evaluation will be generated.</p>
+      <div className="flex flex-wrap justify-end gap-3"><button type="button" className={secondary} onClick={() => setConfirmEnd(false)}>Keep interview</button><button type="button" className="rounded-xl bg-red-700 px-5 py-3 font-semibold text-white disabled:opacity-40" disabled={!terminable} onClick={() => void terminate()}>Terminate interview</button></div>
+    </dialog>
   </div>;
 }

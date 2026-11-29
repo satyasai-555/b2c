@@ -24,7 +24,10 @@ export function useMicrophoneTest() {
       frameRef.current = null;
     }
 
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current?.getTracks().forEach((track) => {
+      track.onended = null;
+      track.stop();
+    });
     streamRef.current = null;
 
     const context = contextRef.current;
@@ -63,14 +66,14 @@ export function useMicrophoneTest() {
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error(
-          "Microphone access requires localhost or HTTPS in a supported browser.",
+            "Microphone access requires localhost or HTTPS in a supported browser.",
         );
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: deviceId
-          ? { deviceId: { exact: deviceId } }
-          : true,
+            ? { deviceId: { exact: deviceId } }
+            : true,
         video: false,
       });
 
@@ -82,6 +85,9 @@ export function useMicrophoneTest() {
       }
 
       streamRef.current = stream;
+      if (!stream.getAudioTracks().some((track) => track.readyState === "live")) {
+        throw new Error("No live microphone track");
+      }
 
       const context = new AudioContext();
       contextRef.current = context;
@@ -143,45 +149,44 @@ export function useMicrophoneTest() {
 
       // Device labels are available after permission is granted.
       void navigator.mediaDevices
-        .enumerateDevices()
-        .then((availableDevices) => {
-          if (request !== requestRef.current) return;
+          .enumerateDevices()
+          .then((availableDevices) => {
+            if (request !== requestRef.current) return;
 
-          setDevices(
-            availableDevices.filter(
-              (device) => device.kind === "audioinput",
-            ),
-          );
-        })
-        .catch(() => {
-          // The default microphone still works if listing devices fails.
-        });
+            setDevices(
+                availableDevices.filter(
+                    (device) => device.kind === "audioinput",
+                ),
+            );
+          })
+          .catch(() => {
+            // The default microphone still works if listing devices fails.
+          });
     } catch (cause) {
       if (request !== requestRef.current) return;
 
       release();
       setStatus("idle");
       setLevel(0);
+      setSignalDetected(false);
 
       const name = cause instanceof Error ? cause.name : "";
 
       if (name === "NotAllowedError") {
         setError(
-          "Microphone permission was denied. Allow access in your browser to continue.",
+            "Microphone permission was denied. Allow access in your browser to continue.",
         );
       } else if (name === "NotFoundError") {
         setError("No microphone was found. Connect a microphone to continue.");
       } else if (name === "NotReadableError") {
         setError(
-          "The microphone could not be opened. Check whether another app is using it.",
+            "The microphone could not be opened. Check whether another app is using it.",
         );
       } else if (name === "OverconstrainedError") {
         setError("That microphone is unavailable. Select another device.");
       } else {
         setError(
-          cause instanceof Error
-            ? cause.message
-            : "Unable to test the microphone.",
+            "Unable to test the microphone. Check permissions and browser support.",
         );
       }
     }

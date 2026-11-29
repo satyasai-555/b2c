@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+
+const require = createRequire(import.meta.url);
+const { createInterviewApi, InterviewApiError } = require(resolve(process.env.INTERVIEW_API_COMPILED));
+const id = "b13e50d9-721a-4c04-bde9-37a0c468ab11";
+const base = `/api/v1/interview/${id}`;
+const role = { targetRole: "Java Developer", minExperience: 3, maxExperience: 5 };
+const setup = { ...role, cvId: id, jdId: null, interviewType: "ROLE_BASED", selectedSkills: ["Java"] };
+const answer = { questionId: id, answerText: "Example answer", answerToken: id };
+const upload = { contentType: "audio/webm" };
+const complete = { sizeBytes: 1024, etag: '"example"' };
+const routes = [
+    ["recommendRoleSkills", [role], "POST", "/api/v1/interview-setups/role-skills", role],
+    ["createSession", [setup], "POST", "/api/v1/interview", setup],
+    ["getSession", [id], "GET", base],
+    ["startSession", [id], "POST", `${base}/start`],
+    ["getCurrentQuestion", [id], "GET", `${base}/questions/current`],
+    ["submitAnswer", [id, answer], "POST", `${base}/answers`, answer],
+    ["completeSession", [id], "POST", `${base}/complete`],
+    ["terminateSession", [id], "POST", `${base}/terminate`],
+    ["getSpeechToken", [id], "POST", `${base}/speech-token`],
+    ["createRecordingUpload", [id, "AUDIO", upload], "POST", `${base}/recordings/AUDIO/upload`, upload],
+    ["completeRecordingUpload", [id, "AUDIO", complete], "POST", `${base}/recordings/AUDIO/complete`, complete],
+    ["generateEvaluation", [id], "POST", `${base}/evaluation`],
+    ["getEvaluation", [id], "GET", `${base}/evaluation`]
+];
+for (const [name, args, method, path, body] of routes) {
+    test(`${name}: method, URL, auth, body, signal and single attempt`, async () => {
+        let calls = 0;
+        let tokens = 0;
+        const signal = new AbortController().signal;
+        const api = createInterviewApi(async () => { tokens++; return "test-token"; }, "https://api.example.invalid/", async (url, init) => {
+            calls++;
+            assert.equal(url, `https://api.example.invalid${path}`);
+            assert.equal(init.method, method);
+            assert.equal(init.headers.get("Authorization"), "Bearer test-token");
+            assert.equal(init.headers.get("Accept"), "application/json");
+            assert.equal(init.credentials, "omit");
+            assert.equal(init.cache, "no-store");
+            assert.equal(init.redirect, "error");
+            assert.equal(init.signal, signal);
+            assert.equal(init.headers.get("Content-Type"), body === undefined ? null : "application/json");
+            assert.equal(init.body, body === undefined ? undefined : JSON.stringify(body));
+            return Response.json({ ok: true });
+        });
+        assert.deepEqual(await api[name](...args, signal), { ok: true });
+        assert.equal(tokens, 1);
+        assert.equal(calls, 1);
+    });
+}
+
+test("authentication failure never sends HTTP request", async () => {
+    const api = createInterviewApi(async () => { throw new Error("private auth detail"); }, "", async () => assert.fail("unexpected fetch"));
+    await assert.rejects(api.getSession(id), e => e instanceof InterviewApiError && e.code === "ACCESS_TOKEN_UNAVAILABLE" && !e.message.includes("private"));
+});
+test("401 is not retried", async () => {
+    let calls = 0;
+    const api = createInterviewApi(async () => "token", "", async () => { calls++; return Response.json({ message: "secret" }, { status: 401 }); });
+    await assert.rejects(api.getSession(id), e => e.status === 401 && !e.message.includes("secret"));
+    assert.equal(calls, 1);
+});
+test("409 preserves evaluation-in-progress code, not arbitrary backend message", async () => {
+    const api = createInterviewApi(async () => "token", "", async () => Response.json({ code: "INTERVIEW_EVALUATION_IN_PROGRESS", message: "private answer" }, { status: 409 }));
+    await assert.rejects(api.generateEvaluation(id), e => e.status === 409 && e.code === "INTERVIEW_EVALUATION_IN_PROGRESS" && !e.message.includes("private"));
+});
+test("503 non-JSON errors are safe", async () => {
+    const api = createInterviewApi(async () => "token", "", async () => new Response("<html>private stack trace</html>", { status: 503 }));
+    await assert.rejects(api.startSession(id), e => e.status === 503 && e.code === "REQUEST_FAILED" && !e.message.includes("private"));
+});
+test("network failures are not retried", async () => {
+    let calls = 0;
+    const api = createInterviewApi(async () => "token", "", async () => { calls++; throw new TypeError("private URL"); });
+    await assert.rejects(api.submitAnswer(id, answer), e => e.code === "NETWORK_ERROR" && !e.message.includes("private"));
+    assert.equal(calls, 1);
+});
+test("malformed success response is rejected", async () => {
+    const api = createInterviewApi(async () => "token", "", async () => new Response("not JSON"));
+    await assert.rejects(api.getSession(id), e => e.code === "INVALID_RESPONSE");
+});
+test("pre-aborted request does not acquire token or send HTTP request", async () => {
+    const controller = new AbortController(); controller.abort();
+    const api = createInterviewApi(async () => assert.fail("unexpected token"), "", async () => assert.fail("unexpected fetch"));
+    await assert.rejects(api.getSession(id, controller.signal), { name: "AbortError" });
+});
+test("abort during token acquisition prevents HTTP request", async () => {
+    const controller = new AbortController();
+    const api = createInterviewApi(async () => { controller.abort(); return "token"; }, "", async () => assert.fail("unexpected fetch"));
+    await assert.rejects(api.getSession(id, controller.signal), { name: "AbortError" });
+});
+test("invalid path ID is rejected before network access", () => {
+    const api = createInterviewApi(async () => assert.fail("unexpected token"), "", async () => assert.fail("unexpected fetch"));
+    assert.throws(() => api.getSession("../private"), e => e.code === "INVALID_REQUEST");
+});
+test("explicit answer replay preserves null answer and token", async () => {
+    const replay = { ...answer, answerText: null };
+    const api = createInterviewApi(async () => "token", "", async (_url, init) => {
+        assert.deepEqual(JSON.parse(init.body), replay);
+        return Response.json({ currentQuestion: null });
+    });
+    await api.submitAnswer(id, replay);
+});
