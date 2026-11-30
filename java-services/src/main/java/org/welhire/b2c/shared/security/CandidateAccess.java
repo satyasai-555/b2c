@@ -2,6 +2,7 @@ package org.welhire.b2c.shared.security;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -10,10 +11,10 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.UUID;
 
 @Slf4j
 @Component
+@NamedInterface("security")
 public class CandidateAccess {
 
     private static final String CANDIDATE_AUTHORITY =
@@ -76,7 +77,7 @@ public class CandidateAccess {
         return subject;
     }
 
-    public UUID requireCandidateId() {
+    public String requireCandidateId() {
 
         requireCandidateSubject();
 

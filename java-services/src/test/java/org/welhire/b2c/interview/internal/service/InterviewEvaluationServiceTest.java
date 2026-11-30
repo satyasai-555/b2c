@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,29 +61,28 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class InterviewEvaluationServiceTest {
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CANDIDATE_ID =
-            UUID.randomUUID();
+    private static final String CANDIDATE_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CV_ID =
-            UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID JD_ID =
-            UUID.randomUUID();
+    private static final String JD_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID EVALUATION_ID =
-            UUID.randomUUID();
+    private static final String EVALUATION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID FIRST_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String FIRST_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SECOND_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String SECOND_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID THIRD_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String THIRD_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final Instant NOW =
             Instant.parse("2026-11-28T10:00:00Z");
@@ -193,7 +193,7 @@ class InterviewEvaluationServiceTest {
         InterviewEvaluationDocument result =
                 evaluate();
 
-        UUID evaluationId =
+        String evaluationId =
                 currentSession.get()
                         .interviewEvaluationId();
 
@@ -698,7 +698,7 @@ class InterviewEvaluationServiceTest {
 
                                 eq(CANDIDATE_ID),
 
-                                any(UUID.class),
+                                any(String.class),
 
                                 any(Instant.class)
                         )
@@ -842,7 +842,7 @@ class InterviewEvaluationServiceTest {
 
                                 eq(CANDIDATE_ID),
 
-                                any(UUID.class),
+                                any(String.class),
 
                                 any(Instant.class)
                         )
@@ -888,7 +888,7 @@ class InterviewEvaluationServiceTest {
                 "MongoDB insertion was not reached. " + diagnostics
         );
 
-        UUID interviewEvaluationId =
+        String interviewEvaluationId =
                 currentSession.get()
                         .interviewEvaluationId();
 
@@ -985,7 +985,7 @@ class InterviewEvaluationServiceTest {
 
                             InterviewEvaluationStatus.PROCESSING,
 
-                            UUID.randomUUID()
+                            new ObjectId().toHexString()
                     )
             );
 
@@ -1049,7 +1049,7 @@ class InterviewEvaluationServiceTest {
             InterviewEvaluationStatus evaluationStatus
     ) {
 
-        UUID existingEvaluationId =
+        String existingEvaluationId =
                 evaluationStatus == InterviewEvaluationStatus.FAILED
                         ? EVALUATION_ID
                         : null;
@@ -1086,13 +1086,13 @@ class InterviewEvaluationServiceTest {
 
                                 eq(CANDIDATE_ID),
 
-                                any(UUID.class),
+                                any(String.class),
 
                                 any(Instant.class)
                         )
         ).thenAnswer(invocation -> {
 
-            UUID newEvaluationId =
+            String newEvaluationId =
                     invocation.getArgument(2);
 
             currentSession.set(
@@ -1150,7 +1150,7 @@ class InterviewEvaluationServiceTest {
 
                                 eq(CANDIDATE_ID),
 
-                                any(UUID.class),
+                                any(String.class),
 
                                 any(Instant.class)
                         )
@@ -1341,7 +1341,7 @@ class InterviewEvaluationServiceTest {
 
     private InterviewQuestionsDocument.Question createQuestion(
 
-            UUID questionId,
+            String questionId,
 
             int sequenceNumber,
 
@@ -1374,7 +1374,7 @@ class InterviewEvaluationServiceTest {
 
     private InterviewAnswerDocument createAnswer(
 
-            UUID questionId,
+            String questionId,
 
             int sequenceNumber
     ) {
@@ -1440,7 +1440,7 @@ class InterviewEvaluationServiceTest {
 
             InterviewEvaluationStatus evaluationStatus,
 
-            UUID evaluationId
+            String evaluationId
     ) {
 
         boolean roleBased =
@@ -1544,7 +1544,7 @@ class InterviewEvaluationServiceTest {
     }
 
     private InterviewAnalysisResponse createAnalysisResponse(
-            UUID... questionIds
+            String... questionIds
     ) {
 
         List<InterviewAnalysisResponse.QuestionReview> reviews =
@@ -2182,13 +2182,13 @@ class InterviewEvaluationServiceTest {
 
                                 eq(CANDIDATE_ID),
 
-                                any(UUID.class),
+                                any(String.class),
 
                                 any(Instant.class)
                         )
         ).thenAnswer(invocation -> {
 
-            UUID evaluationId =
+            String evaluationId =
                     invocation.getArgument(2);
 
             currentSession.set(
@@ -2235,13 +2235,13 @@ class InterviewEvaluationServiceTest {
 
                                 eq(CANDIDATE_ID),
 
-                                any(UUID.class),
+                                any(String.class),
 
                                 any(Instant.class)
                         )
         ).thenAnswer(invocation -> {
 
-            UUID evaluationId =
+            String evaluationId =
                     invocation.getArgument(2);
 
             currentSession.set(
@@ -2416,7 +2416,7 @@ class InterviewEvaluationServiceTest {
 
         verify(interviewSessionRepository, times(1))
                 .markInterviewEvaluationProcessing(eq(SESSION_ID), eq(CANDIDATE_ID),
-                        any(UUID.class), any(Instant.class));
+                        any(String.class), any(Instant.class));
         verify(interviewAnalysisClient, times(1)).analyzeRoleBased(createRoleBasedRequest());
         verify(interviewEvaluationRepository, times(1))
                 .insert(any(InterviewEvaluationDocument.class));
@@ -2444,10 +2444,10 @@ class InterviewEvaluationServiceTest {
                     return document;
                 });
         when(interviewSessionRepository.markInterviewEvaluationCompleted(
-                eq(SESSION_ID), eq(CANDIDATE_ID), any(UUID.class), any(Instant.class)))
+                eq(SESSION_ID), eq(CANDIDATE_ID), any(String.class), any(Instant.class)))
                 .thenReturn(0)
                 .thenAnswer(invocation -> {
-                    UUID evaluationId = invocation.getArgument(2);
+                    String evaluationId = invocation.getArgument(2);
                     currentSession.set(createSession(InterviewType.ROLE_BASED,
                             InterviewStatus.COMPLETED, InterviewEvaluationStatus.COMPLETED,
                             evaluationId));
@@ -2461,7 +2461,7 @@ class InterviewEvaluationServiceTest {
         assertNotNull(storedDocument.get());
         assertEquals(InterviewEvaluationStatus.PROCESSING,
                 currentSession.get().interviewEvaluationStatus());
-        UUID originalId = currentSession.get().interviewEvaluationId();
+        String originalId = currentSession.get().interviewEvaluationId();
         assertEquals(originalId, storedDocument.get().interviewEvaluationId());
 
         // Simulate the Mongo document surviving the PostgreSQL rollback.
@@ -2503,7 +2503,7 @@ class InterviewEvaluationServiceTest {
                         "AI interview analysis outcome unavailable"));
 
         assertFailure(InterviewSessionException.Code.SERVICE_UNAVAILABLE);
-        UUID originalId = currentSession.get().interviewEvaluationId();
+        String originalId = currentSession.get().interviewEvaluationId();
         assertNotNull(originalId);
         assertFailure(InterviewSessionException.Code.INTERVIEW_EVALUATION_IN_PROGRESS);
 
@@ -2539,7 +2539,7 @@ class InterviewEvaluationServiceTest {
         stubSession(session);
         stubReadableSession(session);
         InterviewEvaluationDocument valid = createStoredEvaluation(session);
-        UUID differentId = UUID.randomUUID();
+        String differentId = new ObjectId().toHexString();
         InterviewEvaluationDocument invalid = new InterviewEvaluationDocument(
                 field == MismatchedIdentifier.EVALUATION_ID ? differentId : valid.interviewEvaluationId(),
                 field == MismatchedIdentifier.SESSION_ID ? differentId : valid.interviewSessionId(),

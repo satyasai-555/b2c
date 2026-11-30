@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +23,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -36,19 +36,19 @@ public class InterviewSessionService {
     private final Validator validator;
 
     public InterviewSessionResponseDto createSession(
-            UUID candidateId,
+            String candidateId,
             InterviewSessionRequestDto request
     ) {
 
         long startTime = System.nanoTime();
 
-        UUID interviewSessionId = UUID.randomUUID();
+        String interviewSessionId = new ObjectId().toHexString();
 
-        UUID cvId = request != null
+        String cvId = request != null
                 ? request.cvId()
                 : null;
 
-        UUID jdId = request != null
+        String jdId = request != null
                 ? request.jdId()
                 : null;
 
@@ -244,8 +244,8 @@ public class InterviewSessionService {
     }
 
     public InterviewSessionResponseDto getSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         long startTime = System.nanoTime();
@@ -261,7 +261,7 @@ public class InterviewSessionService {
 
             validateCandidateId(candidateId);
 
-            if (interviewSessionId == null) {
+            if (interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}")) {
 
                 throw invalidRequest(
                         "Interview session ID is required"
@@ -365,9 +365,9 @@ public class InterviewSessionService {
         }
     }
 
-    private void validateCandidateId(UUID candidateId) {
+    private void validateCandidateId(String candidateId) {
 
-        if (candidateId == null) {
+        if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
             throw new AccessDeniedException(
                     "Candidate identity is required"
@@ -446,7 +446,7 @@ public class InterviewSessionService {
             InterviewSessionRequestDto request
     ) {
 
-        if (request.jdId() == null) {
+        if (request.jdId() == null || !request.jdId().matches("[0-9a-f]{24}")) {
 
             throw invalidRequest(
                     "JD ID is required for JD-based interviews"
@@ -490,8 +490,8 @@ public class InterviewSessionService {
     }
 
     private void validateJdOwnership(
-            UUID candidateId,
-            UUID jdId
+            String candidateId,
+            String jdId
     ) {
 
         if (!parsedJdRepository.existsByJdIdAndCandidateId(

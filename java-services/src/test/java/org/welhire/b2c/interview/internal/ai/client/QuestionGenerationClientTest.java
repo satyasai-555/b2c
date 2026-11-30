@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.ai.client;
 
+import org.bson.types.ObjectId;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -18,7 +19,6 @@ import org.welhire.b2c.interview.internal.ai.mock.MockQuestionGenerationApi;
 
 import java.net.URI;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -26,9 +26,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class QuestionGenerationClientTest {
 
-    private static final UUID CV_ID = UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID JD_ID = UUID.randomUUID();
+    private static final String JD_ID = new ObjectId().toHexString();
 
     private static final URI ROLE_BASED_ENDPOINT =
             URI.create("https://mock.invalid/role-based/");

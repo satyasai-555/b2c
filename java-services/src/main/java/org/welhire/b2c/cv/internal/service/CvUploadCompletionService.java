@@ -62,14 +62,14 @@ public class CvUploadCompletionService {
     }
 
     public CompleteCvUploadResponse complete(
-            UUID cvId,
+            String cvId,
             HttpServletRequest request
     ) {
         long startedAt = System.nanoTime();
 
         UUID guestId = guestAccess.requireActiveGuest(request);
 
-        CvUpload upload = repository.findByIdAndGuestId(cvId, guestId)
+        CvUpload upload = repository.findByCvIdAndGuestId(cvId, guestId)
                 .orElseThrow(this::uploadNotFound);
 
         CvParsingService parsingService =
@@ -162,7 +162,7 @@ public class CvUploadCompletionService {
 
         if (completedUpload.getParsingStatus() == CvParsingStatus.SUCCEEDED) {
             parsedCv = parsedCvRepository.findByCvIdAndGuestId(
-                    cvId.toString(),
+                    cvId,
                     guestId.toString()
             ).orElseThrow(() -> new CvUploadException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -212,7 +212,7 @@ public class CvUploadCompletionService {
         );
 
         return new CompleteCvUploadResponse(
-                completedUpload.getId(),
+                completedUpload.getCvId(),
                 completedUpload.getCvUploadStatus().name(),
                 CvParsingStatus.SUCCEEDED.name(),
                 completedUpload.getUploadedAt(),
@@ -243,7 +243,7 @@ public class CvUploadCompletionService {
         if (blob.sizeBytes() != upload.getExpectedSizeBytes()) {
             log.warn(
                     "CV upload size mismatch: cvId={}, expectedBytes={}, actualBytes={}",
-                    upload.getId(),
+                    upload.getCvId(),
                     upload.getExpectedSizeBytes(),
                     blob.sizeBytes()
             );
@@ -266,7 +266,7 @@ public class CvUploadCompletionService {
     }
 
     private void recordParsingOutcome(
-            UUID cvId,
+            String cvId,
             UUID guestId,
             String failureCode
     ) {

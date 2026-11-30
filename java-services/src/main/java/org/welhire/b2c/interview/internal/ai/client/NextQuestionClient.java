@@ -10,7 +10,6 @@ import org.welhire.b2c.interview.internal.ai.dto.NextQuestionRequest;
 import org.welhire.b2c.interview.internal.ai.dto.NextQuestionResponse;
 
 import java.net.URI;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -39,12 +38,12 @@ public class NextQuestionClient {
 
         long startTime = System.nanoTime();
 
-        UUID interviewSessionId =
+        String interviewSessionId =
                 request == null
                         ? null
                         : request.interviewSessionId();
 
-        UUID questionId =
+        String questionId =
                 request == null
                         ? null
                         : request.questionId();
@@ -242,7 +241,8 @@ public class NextQuestionClient {
          * A next main question must have an identifier
          * different from the current parent question.
          */
-        if (request.questionId().equals(response.questionId())
+        if (!response.questionId().matches("[0-9a-f]{24}")
+                || request.questionId().equals(response.questionId())
                 || !hasQuestionText(response.question())) {
 
             throw invalidResponse();

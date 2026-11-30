@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.storage;
 
+import org.bson.types.ObjectId;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.Context;
 import com.azure.storage.blob.BlobClient;
@@ -22,7 +23,6 @@ import org.welhire.b2c.interview.exceptions.InterviewSessionException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -30,8 +30,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AzureInterviewRecordingStorageServiceTest {
 
-    private static final UUID INTERVIEW_SESSION_ID =
-            UUID.randomUUID();
+    private static final String INTERVIEW_SESSION_ID =
+            new ObjectId().toHexString();
 
     private static final String CONTAINER =
             "interview-recordings";

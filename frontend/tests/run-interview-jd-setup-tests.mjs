@@ -14,7 +14,7 @@ try {
     if (result.status !== 0) process.exitCode = result.status ?? 1;
     else {
         const tests = spawnSync(process.execPath, ["--test", "tests/interview-jd-setup.test.mjs"], {
-            stdio: "inherit", env: { ...process.env, JD_SETUP_COMPILED: output }
+            stdio: "inherit", env: { ...process.env, JD_SETUP_COMPILED: join(output, "features/interview") }
         });
         if (tests.error) throw tests.error;
         process.exitCode = tests.status ?? 1;

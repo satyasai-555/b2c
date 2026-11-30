@@ -6,17 +6,16 @@ import org.welhire.b2c.interview.InterviewType;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 public record InterviewSession(
 
-        UUID interviewSessionId,
+        String interviewSessionId,
 
-        UUID candidateId,
+        String candidateId,
 
-        UUID cvId,
+        String cvId,
 
-        UUID jdId,
+        String jdId,
 
         InterviewType interviewType,
 
@@ -50,7 +49,7 @@ public record InterviewSession(
 
         Instant videoUpdatedAt,
 
-        UUID interviewEvaluationId,
+        String interviewEvaluationId,
 
         InterviewEvaluationStatus interviewEvaluationStatus,
 

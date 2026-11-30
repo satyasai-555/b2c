@@ -21,12 +21,12 @@ public class CvUploadStatusService {
     private final CvUploadRepository uploadRepository;
 
     public CvUploadStatusResponse getStatus(
-            UUID cvId,
+            String cvId,
             HttpServletRequest request
     ) {
         UUID guestId = guestAccess.requireActiveGuest(request);
 
-        var upload = uploadRepository.findByIdAndGuestId(cvId, guestId)
+        var upload = uploadRepository.findByCvIdAndGuestId(cvId, guestId)
                 .orElseThrow(() -> new CvUploadException(
                         HttpStatus.NOT_FOUND,
                         "CV_UPLOAD_NOT_FOUND",
@@ -34,7 +34,7 @@ public class CvUploadStatusService {
                 ));
 
         var response = new CvUploadStatusResponse(
-                upload.getId(),
+                upload.getCvId(),
                 upload.getCvUploadStatus().name(),
                 upload.getParsingStatus().name(),
                 upload.getParsingFailureCode(),

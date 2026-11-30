@@ -13,7 +13,6 @@ import org.welhire.b2c.interview.internal.repository.InterviewSessionRepository;
 import org.welhire.b2c.interview.internal.speech.client.AzureSpeechTokenClient;
 import org.welhire.b2c.interview.internal.web.dto.SpeechTokenResponseDto;
 
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -26,8 +25,8 @@ public class InterviewSpeechService {
             azureSpeechTokenClientProvider;
 
     public SpeechTokenResponseDto generateSpeechToken(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         long startTime = System.nanoTime();
@@ -160,18 +159,18 @@ public class InterviewSpeechService {
     }
 
     private void validateRequest(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
-        if (candidateId == null) {
+        if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
             throw new AccessDeniedException(
                     "Candidate identity is required"
             );
         }
 
-        if (interviewSessionId == null) {
+        if (interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}")) {
 
             throw new InterviewSessionException(
                     InterviewSessionException.Code.INVALID_REQUEST,
@@ -181,8 +180,8 @@ public class InterviewSpeechService {
     }
 
     private InterviewSession requireSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return interviewSessionRepository

@@ -2,10 +2,9 @@ package org.welhire.b2c.cv.internal.ai.dto;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 public record CvAnalysisResponse(
-        UUID cvId,
+        String cvId,
         String candidateName,
         String targetRole,
         ResumeScore resumeScore,

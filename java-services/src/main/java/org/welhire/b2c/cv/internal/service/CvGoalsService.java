@@ -31,7 +31,7 @@ public class CvGoalsService {
 
     @Transactional
     public CvGoalsResponse save(
-            UUID cvId,
+            String cvId,
             SaveCvGoalsRequest request,
             HttpServletRequest servletRequest
     ) {
@@ -60,7 +60,7 @@ public class CvGoalsService {
 
         boolean parsedResultExists = parsedCvRepository
                 .findByCvIdAndGuestId(
-                        cvId.toString(),
+                        cvId,
                         guestId.toString()
                 )
                 .isPresent();
@@ -73,8 +73,8 @@ public class CvGoalsService {
             );
         }
 
-        var goals = goalsRepository.findById(cvId)
-                .orElseGet(() -> CvGoals.create(cvId));
+        var goals = goalsRepository.findById(upload.getId())
+                .orElseGet(() -> CvGoals.create(upload.getId()));
 
         goals.update(
                 request.targetRole(),
@@ -88,7 +88,7 @@ public class CvGoalsService {
         log.debug("CV goals prepared for persistence: cvId={}", cvId);
 
         return new CvGoalsResponse(
-                saved.getCvId(),
+                cvId,
                 saved.getTargetRole(),
                 saved.getMinExperience(),
                 saved.getMaxExperience(),

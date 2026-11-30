@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.web.controller;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +14,6 @@ import org.welhire.b2c.interview.internal.web.dto.*;
 import org.welhire.b2c.shared.security.CandidateAccess;
 
 import java.net.URI;
-import java.util.UUID;
 
 @Slf4j
 @RestController
@@ -38,7 +38,7 @@ public class InterviewSessionController {
             @Valid @RequestBody InterviewSessionRequestDto request
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -68,10 +68,10 @@ public class InterviewSessionController {
     @GetMapping("/{interviewSessionId}")
     public ResponseEntity<InterviewSessionResponseDto> getSession(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -93,10 +93,10 @@ public class InterviewSessionController {
     @PostMapping("/{interviewSessionId}/start")
     public ResponseEntity<InterviewStartResponseDto> startSession(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -118,10 +118,10 @@ public class InterviewSessionController {
     @GetMapping("/{interviewSessionId}/questions/current")
     public ResponseEntity<InterviewProgressResponseDto> getCurrentQuestion(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -145,14 +145,14 @@ public class InterviewSessionController {
     )
     public ResponseEntity<InterviewProgressResponseDto> submitAnswer(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId,
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId,
 
             @Valid
             @RequestBody
             InterviewAnswerRequestDto request
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -175,10 +175,10 @@ public class InterviewSessionController {
     @PostMapping("/{interviewSessionId}/complete")
     public ResponseEntity<InterviewSessionResponseDto> completeSession(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -208,10 +208,10 @@ public class InterviewSessionController {
     @PostMapping("/{interviewSessionId}/terminate")
     public ResponseEntity<InterviewSessionResponseDto> terminateSession(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -241,10 +241,10 @@ public class InterviewSessionController {
     @PostMapping("/{interviewSessionId}/speech-token")
     public ResponseEntity<SpeechTokenResponseDto> generateSpeechToken(
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         log.info(
@@ -272,7 +272,7 @@ public class InterviewSessionController {
     public ResponseEntity<RecordingUploadResponseDto> createRecordingUpload(
 
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId,
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId,
 
             @PathVariable("recordingType")
             RecordingType recordingType,
@@ -281,7 +281,7 @@ public class InterviewSessionController {
             RecordingUploadRequestDto request
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         return ResponseEntity.ok()
@@ -303,7 +303,7 @@ public class InterviewSessionController {
     public ResponseEntity<InterviewSessionResponseDto> completeRecordingUpload(
 
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId,
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId,
 
             @PathVariable("recordingType")
             RecordingType recordingType,
@@ -312,7 +312,7 @@ public class InterviewSessionController {
             RecordingCompleteRequestDto request
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         return ResponseEntity.ok(
@@ -332,10 +332,10 @@ public class InterviewSessionController {
     evaluateInterview(
 
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         InterviewEvaluationResponseDto response =
@@ -361,10 +361,10 @@ public class InterviewSessionController {
     getInterviewEvaluation(
 
             @PathVariable("interviewSessionId")
-            UUID interviewSessionId
+            @Pattern(regexp = "[0-9a-f]{24}") String interviewSessionId
     ) {
 
-        UUID candidateId =
+        String candidateId =
                 candidateAccess.requireCandidateId();
 
         InterviewEvaluationResponseDto response =

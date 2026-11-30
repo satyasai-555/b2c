@@ -76,7 +76,7 @@ app:
     max-file-bytes: 5242880
 
 server:
-  port: 9001
+  port: ${SERVER_PORT:9001}
 
 management:
   endpoints:

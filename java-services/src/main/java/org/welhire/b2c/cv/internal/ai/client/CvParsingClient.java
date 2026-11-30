@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.Objects;
-import java.util.UUID;
 
 import static org.welhire.b2c.cv.exceptions.CvParsingException.Code;
 
@@ -55,7 +54,7 @@ public class CvParsingClient {
         this.maxFileBytes = maxFileBytes;
     }
 
-    public CvParsingResponse parse(UUID cvId, CvParsingRequest request) {
+    public CvParsingResponse parse(String cvId, CvParsingRequest request) {
         Objects.requireNonNull(cvId, "cvId is required");
         Objects.requireNonNull(request, "request is required");
 
@@ -149,7 +148,7 @@ public class CvParsingClient {
         }
     }
 
-    private byte[] readFile(UUID cvId, CvParsingRequest request) {
+    private byte[] readFile(String cvId, CvParsingRequest request) {
         try (InputStream input = request.file().getInputStream()) {
             byte[] bytes = input.readNBytes(maxFileBytes + 1);
 
@@ -175,7 +174,7 @@ public class CvParsingClient {
     }
 
     private CvParsingException failure(
-            UUID cvId,
+            String cvId,
             Code code,
             String message,
             Integer downstreamStatus

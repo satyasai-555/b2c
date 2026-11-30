@@ -26,7 +26,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -67,7 +66,7 @@ public class AzureInterviewRecordingStorageService {
     }
 
     public RecordingUploadResponseDto createUploadTarget(
-            UUID interviewSessionId,
+            String interviewSessionId,
             RecordingType recordingType,
             String contentType,
             Instant expiresAt
@@ -169,7 +168,7 @@ public class AzureInterviewRecordingStorageService {
     }
 
     public String verifyUploadedRecording(
-            UUID interviewSessionId,
+            String interviewSessionId,
             RecordingType recordingType,
             long expectedSizeBytes,
             String expectedEtag
@@ -308,9 +307,17 @@ public class AzureInterviewRecordingStorageService {
     }
 
     private BlobClient getBlobClient(
-            UUID interviewSessionId,
+            String interviewSessionId,
             RecordingType recordingType
     ) {
+
+        if (interviewSessionId == null
+                || !interviewSessionId.matches("[0-9a-f]{24}")) {
+            throw new InterviewSessionException(
+                    InterviewSessionException.Code.INVALID_REQUEST,
+                    "Invalid interview session ID"
+            );
+        }
 
         String objectKey =
                 "interviews/"
@@ -342,7 +349,7 @@ public class AzureInterviewRecordingStorageService {
 
     private void logStorageFailure(
             String operation,
-            UUID interviewSessionId,
+            String interviewSessionId,
             RecordingType recordingType,
             RuntimeException exception,
             long startedAt

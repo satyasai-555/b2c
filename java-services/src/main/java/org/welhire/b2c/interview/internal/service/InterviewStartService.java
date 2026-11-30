@@ -23,7 +23,6 @@ import org.welhire.b2c.interview.internal.web.dto.InterviewStartResponseDto;
 
 import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -45,8 +44,8 @@ public class InterviewStartService {
             questionGenerationClientProvider;
 
     public InterviewStartResponseDto startSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         long startTime = System.nanoTime();
@@ -59,14 +58,14 @@ public class InterviewStartService {
 
         try {
 
-            if (candidateId == null) {
+            if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
                 throw new AccessDeniedException(
                         "Candidate identity is required"
                 );
             }
 
-            if (interviewSessionId == null) {
+            if (interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}")) {
 
                 throw new InterviewSessionException(
                         InterviewSessionException.Code.INVALID_REQUEST,
@@ -199,9 +198,9 @@ public class InterviewStartService {
             InterviewSession session
     ) {
 
-        UUID candidateId = session.candidateId();
+        String candidateId = session.candidateId();
 
-        UUID interviewSessionId = session.interviewSessionId();
+        String interviewSessionId = session.interviewSessionId();
 
         validateJdReference(session);
 
@@ -456,8 +455,8 @@ public class InterviewStartService {
     }
 
     private InterviewSession requireSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return interviewSessionRepository
@@ -519,6 +518,7 @@ public class InterviewStartService {
 
         if (firstQuestion == null
                 || firstQuestion.getQuestionId() == null
+                || !firstQuestion.getQuestionId().matches("[0-9a-f]{24}")
                 || !Objects.equals(firstQuestion.getSequenceNumber(), 1)) {
 
             throw new InterviewSessionException(

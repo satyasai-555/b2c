@@ -1,3 +1,4 @@
+import { isObjectId } from "../../lib/identifiers";
 import { JD_FIELD_LIMITS } from "./types/interviewJd";
 import type { JdEditableField, ParsedJdResponse, UpdateJdRequest } from "./types/interviewJd";
 import type { ParsedJdContext } from "./types/interviewSetup";
@@ -7,6 +8,7 @@ export type JdDraft = Partial<Record<JdEditableField, string>>;
 export const jdFields = Object.keys(JD_FIELD_LIMITS) as JdEditableField[];
 
 export function mapJdContext(jd: ParsedJdResponse): ParsedJdContext {
+    if (!isObjectId(jd.jdId)) throw new Error("Invalid job description ID.");
     return { jdId: jd.jdId, jobTitle: jd.jobTitle, company: jd.companyName,
         seniorityLevel: jd.seniorityLevel, yearsOfExperience: jd.yearsOfExperience,
         workLocation: jd.workLocation, workMode: jd.workMode,
@@ -36,7 +38,7 @@ export function buildJdPatch(jd: ParsedJdResponse, draft: JdDraft,
 // Only a successful PATCH response can establish provenance in this workflow.
 export function confirmJdPatch(previous: ParsedJdResponse, updated: ParsedJdResponse,
                                patch: UpdateJdRequest, confirmed: readonly JdEditableField[]): JdEditableField[] {
-    if (previous.jdId.toLowerCase() !== updated.jdId.toLowerCase()) throw new Error("JD update could not be verified.");
+    if (!isObjectId(previous.jdId) || previous.jdId !== updated.jdId) throw new Error("JD update could not be verified.");
     const changed = jdFields.filter(field => typeof patch[field] === "string");
     if (changed.some(field => updated[field] !== patch[field])) throw new Error("JD update could not be verified.");
     return [...new Set([...confirmed, ...changed])];

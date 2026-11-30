@@ -18,9 +18,9 @@ import java.util.UUID;
 @Document(collection = "interview_answers")
 public class InterviewAnswerDocument {
     @Id
-    private UUID questionId;
-    private UUID interviewSessionId;
-    private UUID candidateId;
+    private String questionId;
+    private String interviewSessionId;
+    private String candidateId;
     private Integer sequenceNumber;
     private String answerText;
     private Instant submittedAt;

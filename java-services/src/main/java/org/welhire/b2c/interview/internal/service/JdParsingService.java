@@ -28,7 +28,7 @@ import org.welhire.b2c.interview.internal.web.dto.UpdateJdRequestDto;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 @Slf4j
 @Service
@@ -42,32 +42,31 @@ public class JdParsingService {
     private final MongoTemplate mongoTemplate;
 
     public ParsedJdResponseDto parseText(
-            UUID candidateId,
+            String candidateId,
             JdParsingRequest request
     ) {
 
         return executeParsing(
                 candidateId,
                 ParsedJdDocument.SourceType.TEXT,
-                (client, jdId) -> client.parseText(request)
+                client -> client.parseText(request)
         );
     }
 
     public ParsedJdResponseDto parseFile(
-            UUID candidateId,
+            String candidateId,
             MultipartFile file
     ) {
 
         return executeParsing(
                 candidateId,
                 ParsedJdDocument.SourceType.FILE,
-                (client, jdId) -> {
+                client -> {
 
                     log.debug(
                             "Initiating JD file validation. " +
-                                    "candidateId={}, jdId={}",
-                            candidateId,
-                            jdId
+                                    "candidateId={}",
+                            candidateId
                     );
 
                     Resource resource =
@@ -75,9 +74,8 @@ public class JdParsingService {
 
                     log.debug(
                             "JD file validated and prepared for AI parsing. " +
-                                    "candidateId={}, jdId={}",
-                            candidateId,
-                            jdId
+                                    "candidateId={}",
+                            candidateId
                     );
 
                     return client.parseFile(resource);
@@ -86,8 +84,8 @@ public class JdParsingService {
     }
 
     public ParsedJdResponseDto updateJd(
-            UUID candidateId,
-            UUID jdId,
+            String candidateId,
+            String jdId,
             UpdateJdRequestDto request
     ) {
 
@@ -103,7 +101,7 @@ public class JdParsingService {
 
             validateCandidateId(candidateId);
 
-            if (jdId == null || request == null) {
+            if ((jdId == null || !jdId.matches("[0-9a-f]{24}")) || request == null) {
 
                 throw new JdParsingException(
                         JdParsingException.Code.INVALID_REQUEST,
@@ -364,20 +362,19 @@ public class JdParsingService {
     }
 
     private ParsedJdResponseDto executeParsing(
-            UUID candidateId,
+            String candidateId,
             ParsedJdDocument.SourceType sourceType,
-            BiFunction<JdParsingClient, UUID, JdParsingResponse> parsingOperation
+            Function<JdParsingClient, JdParsingResponse> parsingOperation
     ) {
 
         long startTime = System.nanoTime();
 
-        UUID jdId = UUID.randomUUID();
+        String jdId = null;
 
         log.info(
                 "Initiating JD parsing workflow. " +
-                        "candidateId={}, jdId={}, sourceType={}",
+                        "candidateId={}, sourceType={}",
                 candidateId,
-                jdId,
                 sourceType
         );
 
@@ -387,55 +384,49 @@ public class JdParsingService {
 
             log.debug(
                     "Candidate identity validated successfully. " +
-                            "candidateId={}, jdId={}",
-                    candidateId,
-                    jdId
+                            "candidateId={}",
+                    candidateId
             );
 
             JdParsingClient client = requireJdParsingClient();
 
             log.debug(
                     "JD parsing client resolved successfully. " +
-                            "candidateId={}, jdId={}, sourceType={}",
+                            "candidateId={}, sourceType={}",
                     candidateId,
-                    jdId,
                     sourceType
             );
 
             log.info(
                     "Initiating synchronous JD parsing operation. " +
-                            "candidateId={}, jdId={}, sourceType={}",
+                            "candidateId={}, sourceType={}",
                     candidateId,
-                    jdId,
                     sourceType
             );
 
             long parsingStartTime = System.nanoTime();
 
             JdParsingResponse aiResponse =
-                    parsingOperation.apply(client, jdId);
+                    parsingOperation.apply(client);
 
             log.info(
                     "JD parsing operation completed successfully. " +
-                            "candidateId={}, jdId={}, sourceType={}, " +
+                            "candidateId={}, sourceType={}, " +
                             "durationMs={}",
                     candidateId,
-                    jdId,
                     sourceType,
                     elapsedMillis(parsingStartTime)
             );
 
             log.debug(
                     "Mapping AI response to parsed JD document. " +
-                            "candidateId={}, jdId={}",
-                    candidateId,
-                    jdId
+                            "candidateId={}",
+                    candidateId
             );
 
             ParsedJdDocument document =
                     jdParsingMapper.toDocument(
                             aiResponse,
-                            jdId,
                             candidateId,
                             sourceType,
                             Instant.now()
@@ -443,16 +434,14 @@ public class JdParsingService {
 
             log.debug(
                     "Parsed JD document mapping completed successfully. " +
-                            "candidateId={}, jdId={}",
-                    candidateId,
-                    jdId
+                            "candidateId={}",
+                    candidateId
             );
 
             log.info(
                     "Initiating parsed JD persistence. " +
-                            "candidateId={}, jdId={}, sourceType={}",
+                            "candidateId={}, sourceType={}",
                     candidateId,
-                    jdId,
                     sourceType
             );
 
@@ -460,6 +449,12 @@ public class JdParsingService {
 
             ParsedJdDocument savedDocument =
                     parsedJdRepository.insert(document);
+
+            jdId = savedDocument.getJdId();
+            if (jdId == null || !jdId.matches("[0-9a-f]{24}")) {
+                throw new JdParsingException(JdParsingException.Code.PERSISTENCE_FAILED,
+                        "Invalid persisted job description ID");
+            }
 
             log.info(
                     "Parsed JD persisted successfully. " +
@@ -562,8 +557,8 @@ public class JdParsingService {
     }
 
     public ParsedJdResponseDto getJd(
-            UUID candidateId,
-            UUID jdId
+            String candidateId,
+            String jdId
     ) {
 
         long startTime = System.nanoTime();
@@ -579,7 +574,7 @@ public class JdParsingService {
 
             validateCandidateId(candidateId);
 
-            if (jdId == null) {
+            if (jdId == null || !jdId.matches("[0-9a-f]{24}")) {
 
                 throw new JdParsingException(
                         JdParsingException.Code.INVALID_REQUEST,
@@ -710,9 +705,9 @@ public class JdParsingService {
         return client;
     }
 
-    private void validateCandidateId(UUID candidateId) {
+    private void validateCandidateId(String candidateId) {
 
-        if (candidateId == null) {
+        if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
             throw new AccessDeniedException(
                     "Candidate identity could not be resolved"

@@ -17,7 +17,6 @@ import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -57,7 +56,7 @@ public class MockInterviewAnalysisApi implements InterviewAnalysisApi {
     }
 
     private InterviewAnalysisResponse generateAnalysis(
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
         log.info(
@@ -94,7 +93,7 @@ public class MockInterviewAnalysisApi implements InterviewAnalysisApi {
             throw invalidInterviewContext();
         }
 
-        Set<UUID> answeredQuestionIds =
+        Set<String> answeredQuestionIds =
                 answers.stream()
                         .map(
                                 InterviewAnswerDocument::getQuestionId

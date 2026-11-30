@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { completionReady, captureSettled, verifiedCompleted, completeInterview, verifiedEvaluation, evaluationAction, readEvaluation, generateEvaluation, evaluationUrl } = require(process.env.INTERVIEW_COMPLETION_COMPILED);
-const id = '12345678-1234-4321-8765-123456789abc';
-const cv = '22345678-1234-4321-8765-123456789abc';
-const qid = '32345678-1234-4321-8765-123456789abc';
+const id = '123456781234432187651234';
+const cv = '223456781234432187651234';
+const qid = '323456781234432187651234';
 const ts = '2026-11-29T00:01:00Z';
 const session = {interviewSessionId:id, cvId:cv, jdId:null, interviewType:'ROLE_BASED', targetRole:'Java Developer', minExperience:3, maxExperience:5, selectedSkills:['Java'], status:'IN_PROGRESS', totalQuestions:1, createdAt:ts, updatedAt:ts, startedAt:ts, completedAt:null, terminatedAt:null, interviewEvaluationStatus:'NOT_STARTED'};
 const done = {...session,status:'COMPLETED',completedAt:ts};
@@ -36,4 +36,6 @@ test('never POST for completed evaluation or terminated interview',async()=>{con
 test('POST failure never automatically retries or GETs',async()=>{const a=api();a.generateEvaluation=async()=>{a.calls.push(['post']);throw Error('network');};await assert.rejects(generateEvaluation(a,state(),id));assert.deepEqual(a.calls,[['post']]);});
 test('POST must return completed report',async()=>{const a=api();a.generateEvaluation=async()=>state('PROCESSING');await assert.rejects(generateEvaluation(a,state(),id));});
 test('pre-cancelled evaluation never calls API',async()=>{const a=api();const c=new AbortController();c.abort();await assert.rejects(readEvaluation(a,id,c.signal));await assert.rejects(generateEvaluation(a,state(),id,c.signal));assert.equal(a.calls.length,0);});
-test('evaluation route validates UUID',()=>{assert.equal(evaluationUrl(id),`/interview/evaluation?interviewSessionId=${id}`);assert.throws(()=>evaluationUrl('bad'));});
+test('evaluation route validates ObjectId',()=>{assert.equal(evaluationUrl(id),`/interview/evaluation?interviewSessionId=${id}`);assert.throws(()=>evaluationUrl('bad'));});
+
+test('legacy UUID cannot identify a question in a completed report',()=>{const v=state('COMPLETED');v.report.questionByQuestionReview.questions[0].questionId='12345678-1234-4321-8765-123456789abc';assert.throws(()=>verifiedEvaluation(v,id));});

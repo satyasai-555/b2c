@@ -2,22 +2,24 @@ package org.welhire.b2c.interview.internal.ai.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.welhire.b2c.interview.InterviewType;
 
 import java.util.List;
-import java.util.UUID;
 
 public record JdBasedQuestionGenerationRequest(
 
         @NotNull
-        UUID cvId,
+        @Pattern(regexp = "[0-9a-f]{24}")
+        String cvId,
 
         @NotNull
         InterviewType interviewType,
 
         @NotNull
-        UUID jdId,
+        @Pattern(regexp = "[0-9a-f]{24}")
+        String jdId,
 
         @NotNull
         @Size(min = 1, max = 15)
@@ -36,8 +38,8 @@ public record JdBasedQuestionGenerationRequest(
     }
 
     public JdBasedQuestionGenerationRequest(
-            UUID cvId,
-            UUID jdId,
+            String cvId,
+            String jdId,
             List<String> selectedSkills
     ) {
 

@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.mapper;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.welhire.b2c.interview.InterviewEvaluationStatus;
@@ -13,30 +14,28 @@ import java.lang.reflect.RecordComponent;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class InterviewEvaluationMapperTest {
 
-    private static final UUID EVALUATION_ID =
-            UUID.randomUUID();
+    private static final String EVALUATION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CANDIDATE_ID =
-            UUID.randomUUID();
+    private static final String CANDIDATE_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CV_ID =
-            UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID FIRST_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String FIRST_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SECOND_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String SECOND_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final Instant CREATED_AT =
             Instant.parse("2026-11-28T10:00:00Z");

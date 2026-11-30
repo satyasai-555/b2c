@@ -7,12 +7,16 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.welhire.b2c.cv.exceptions.CvUploadException;
 import org.welhire.b2c.cv.internal.ai.client.CvParsingClient;
 import org.welhire.b2c.cv.internal.ai.dto.CvParsingRequest;
 import org.welhire.b2c.cv.internal.ai.dto.CvParsingResponse;
 import org.welhire.b2c.cv.internal.document.ParsedCvDocument;
 import org.welhire.b2c.cv.internal.domain.CvUploadStatus;
+import org.welhire.b2c.cv.internal.domain.CvParsingStatus;
+import org.welhire.b2c.cv.internal.entity.CvUpload;
 import org.welhire.b2c.cv.internal.repository.CvUploadRepository;
 import org.welhire.b2c.cv.internal.repository.ParsedCvRepository;
 import org.welhire.b2c.cv.internal.storage.AzureCvStorageService;
@@ -34,12 +38,14 @@ public class CvParsingService {
     private final AzureCvStorageService storageService;
     private final CvParsingClient parsingClient;
     private final long maxFileBytes;
+    private final TransactionTemplate transactionTemplate;
 
     public CvParsingService(
             CvUploadRepository uploadRepository,
             ParsedCvRepository parsedCvRepository,
             AzureCvStorageService storageService,
             CvParsingClient parsingClient,
+            PlatformTransactionManager transactionManager,
             @Value("${app.cv.max-file-bytes}") long maxFileBytes
     ) {
         if (maxFileBytes <= 0 || maxFileBytes > Integer.MAX_VALUE) {
@@ -53,10 +59,11 @@ public class CvParsingService {
         this.storageService = storageService;
         this.parsingClient = parsingClient;
         this.maxFileBytes = maxFileBytes;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     public ParsedCvDocument parseAndStore(
-            UUID cvId,
+            String cvId,
             UUID guestId
     ) {
         Objects.requireNonNull(cvId);
@@ -65,7 +72,7 @@ public class CvParsingService {
         long startedAt = System.nanoTime();
 
         var upload = uploadRepository
-                .findByIdAndGuestId(cvId, guestId)
+                .findByCvIdAndGuestId(cvId, guestId)
                 .orElseThrow(() -> new CvUploadException(
                         HttpStatus.NOT_FOUND,
                         "CV_UPLOAD_NOT_FOUND",
@@ -74,7 +81,7 @@ public class CvParsingService {
 
         // Reuse an already persisted result during recovery.
         var existing = parsedCvRepository.findByCvIdAndGuestId(
-                cvId.toString(),
+                cvId,
                 guestId.toString()
         );
 
@@ -109,6 +116,10 @@ public class CvParsingService {
                 upload.getExpectedSizeBytes(),
                 maxFileBytes
         );
+
+        // Persist the digest of the exact bytes passed to AI, before the AI call.
+        // The completion service invokes this method outside its transaction.
+        persistFileHash(upload, CvFileHash.sha256(fileBytes));
 
         CvParsingResponse response = parsingClient.parse(
                 cvId,
@@ -146,7 +157,7 @@ public class CvParsingService {
         } catch (DuplicateKeyException exception) {
             // Another execution may have stored the same CV meanwhile.
             var stored = parsedCvRepository.findByCvIdAndGuestId(
-                    cvId.toString(),
+                    cvId,
                     guestId.toString()
             );
 
@@ -161,5 +172,41 @@ public class CvParsingService {
 
             return stored.get();
         }
+    }
+
+    private void persistFileHash(CvUpload upload, String fileHash) {
+        transactionTemplate.executeWithoutResult(status -> {
+            CvUpload current = uploadRepository
+                    .findOwnedUploadForUpdate(upload.getCvId(), upload.getGuestId())
+                    .orElseThrow(() -> new CvUploadException(
+                            HttpStatus.NOT_FOUND,
+                            "CV_UPLOAD_NOT_FOUND",
+                            "CV upload was not found."
+                    ));
+
+            if (current.getCvUploadStatus() != CvUploadStatus.UPLOADED
+                    || current.getParsingStatus() != CvParsingStatus.PROCESSING) {
+                throw new CvUploadException(
+                        HttpStatus.CONFLICT,
+                        "INVALID_CV_UPLOAD_STATE",
+                        "The CV is not available for parsing."
+                );
+            }
+
+            if (!Objects.equals(current.getObjectKey(), upload.getObjectKey())
+                    || !Objects.equals(current.getStorageVersion(), upload.getStorageVersion())
+                    || current.getExpectedSizeBytes() != upload.getExpectedSizeBytes()
+                    || (current.getFileHash() != null
+                    && !current.getFileHash().equals(fileHash))) {
+                throw new CvUploadException(
+                        HttpStatus.CONFLICT,
+                        "CV_FILE_CHANGED",
+                        "The stored CV does not match the completed upload."
+                );
+            }
+
+            // Managed JPA entity: dirty checking persists the hash at commit.
+            current.recordFileHash(fileHash);
+        });
     }
 }

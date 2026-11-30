@@ -2,6 +2,7 @@ package org.welhire.b2c.cv.internal.web.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -11,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 import org.welhire.b2c.cv.internal.service.*;
 import org.welhire.b2c.cv.internal.web.dto.*;
 
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/cv-uploads")
@@ -47,7 +47,7 @@ public class CvUploadController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<CompleteCvUploadResponse> complete(
-            @PathVariable("cvId") UUID cvId,
+            @PathVariable("cvId") @Pattern(regexp = "[0-9a-f]{24}") String cvId,
             HttpServletRequest servletRequest
     ) {
         var response = completionService.complete(
@@ -65,7 +65,7 @@ public class CvUploadController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<CvUploadStatusResponse> getStatus(
-            @PathVariable("cvId") UUID cvId,
+            @PathVariable("cvId") @Pattern(regexp = "[0-9a-f]{24}") String cvId,
             HttpServletRequest servletRequest
     ) {
         var response = statusService.getStatus(
@@ -84,7 +84,7 @@ public class CvUploadController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<CvGoalsResponse> saveGoals(
-            @PathVariable("cvId") UUID cvId,
+            @PathVariable("cvId") @Pattern(regexp = "[0-9a-f]{24}") String cvId,
             @Valid @RequestBody SaveCvGoalsRequest request,
             HttpServletRequest servletRequest
     ) {
@@ -103,7 +103,7 @@ public class CvUploadController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<CvAnalysisPreviewResponse> analyze(
-            @PathVariable("cvId") UUID cvId,
+            @PathVariable("cvId") @Pattern(regexp = "[0-9a-f]{24}") String cvId,
             HttpServletRequest servletRequest
     ) {
         var response = analysisPreviewService.analyze(
@@ -121,7 +121,7 @@ public class CvUploadController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<CvAnalysisPreviewResponse> getAnalysisPreview(
-            @PathVariable("cvId") UUID cvId,
+            @PathVariable("cvId") @Pattern(regexp = "[0-9a-f]{24}") String cvId,
             HttpServletRequest servletRequest
     ) {
         var response = analysisPreviewService.getPreview(

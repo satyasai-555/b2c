@@ -1,11 +1,10 @@
 package org.welhire.b2c.interview.internal.web.dto;
 
 import java.util.List;
-import java.util.UUID;
 
 public record ParsedJdResponseDto(
 
-        UUID jdId,
+        String jdId,
 
         String jobTitle,
 

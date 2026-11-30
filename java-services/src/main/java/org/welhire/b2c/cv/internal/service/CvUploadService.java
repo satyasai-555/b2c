@@ -1,5 +1,6 @@
 package org.welhire.b2c.cv.internal.service;
 
+import org.bson.types.ObjectId;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -59,7 +60,7 @@ public class CvUploadService {
         validateMetadata(request);
 
         UUID guestId = guestAccess.getOrCreateGuest(servletRequest);
-        UUID cvId = UUID.randomUUID();
+        String cvId = new ObjectId().toHexString();
 
         long startedAt = System.nanoTime();
 
@@ -77,6 +78,7 @@ public class CvUploadService {
         );
 
         CvUpload upload = CvUpload.reserve(
+                UUID.randomUUID(),
                 cvId,
                 guestId,
                 request.fileName(),

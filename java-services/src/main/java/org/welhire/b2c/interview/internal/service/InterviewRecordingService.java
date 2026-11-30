@@ -21,7 +21,6 @@ import org.welhire.b2c.interview.internal.web.dto.RecordingUploadResponseDto;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -92,8 +91,8 @@ public class InterviewRecordingService {
     }
 
     public RecordingUploadResponseDto createUpload(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             RecordingType recordingType,
             RecordingUploadRequestDto request
     ) {
@@ -176,8 +175,8 @@ public class InterviewRecordingService {
     }
 
     public InterviewSessionResponseDto completeUpload(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             RecordingType recordingType,
             RecordingCompleteRequestDto request
     ) {
@@ -296,8 +295,8 @@ public class InterviewRecordingService {
     }
 
     private InterviewSession requireSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return interviewSessionRepository
@@ -470,8 +469,8 @@ public class InterviewRecordingService {
 
     private <T> T execute(
             String operation,
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             RecordingType recordingType,
             Supplier<T> action
     ) {
@@ -490,14 +489,14 @@ public class InterviewRecordingService {
 
         try {
 
-            if (candidateId == null) {
+            if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
                 throw new AccessDeniedException(
                         "Candidate identity is required"
                 );
             }
 
-            if (interviewSessionId == null
+            if ((interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}"))
                     || recordingType == null) {
 
                 throw invalidRequest(

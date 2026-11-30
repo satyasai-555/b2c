@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record InterviewQuestionResponseDto(
-        UUID questionId,
+        String questionId,
         Integer sequenceNumber,
         QuestionCategory category,
         String question,

@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.ai.client;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,7 +17,6 @@ import org.welhire.b2c.interview.internal.repository.InterviewQuestionsRepositor
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -24,14 +24,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class MockNextQuestionApiTest {
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID FIRST_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String FIRST_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SECOND_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String SECOND_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final URI ENDPOINT =
             URI.create(
@@ -129,7 +129,7 @@ class MockNextQuestionApiTest {
                         InterviewSessionException.class,
                         () -> mockNextQuestionApi.getNextQuestion(
                                 ENDPOINT,
-                                createRequest(UUID.randomUUID())
+                                createRequest(new ObjectId().toHexString())
                         )
                 );
 
@@ -240,7 +240,7 @@ class MockNextQuestionApiTest {
     }
 
     private InterviewQuestionsDocument.Question createQuestion(
-            UUID questionId,
+            String questionId,
             int sequenceNumber,
             String questionText
     ) {
@@ -258,7 +258,7 @@ class MockNextQuestionApiTest {
     }
 
     private NextQuestionRequest createRequest(
-            UUID questionId
+            String questionId
     ) {
 
         return new NextQuestionRequest(

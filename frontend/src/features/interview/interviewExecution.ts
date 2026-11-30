@@ -1,4 +1,4 @@
-import { isUuid } from "./setupRequest";
+import { isObjectId, isUuid } from "../../lib/identifiers";
 import { verifiedSession } from "./readySession";
 import type { InterviewAnswerRequest, InterviewProgressResponse, InterviewQuestionResponse, InterviewSessionResponse, InterviewStatus } from "./types/interviewSession";
 
@@ -8,7 +8,8 @@ const nonBlank = (v: unknown): v is string => typeof v === "string" && v.trim().
 const count = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 export const isActive = (status: InterviewStatus) => status === "STARTED" || status === "IN_PROGRESS";
 export const canTerminate = (status: InterviewStatus) => isActive(status) || status === "CONFIGURED" || status === "START_FAILED";
-const sameId = (a: unknown, b: unknown) => isUuid(a) && isUuid(b) && a.toLowerCase() === b.toLowerCase();
+const sameId = (a: unknown, b: unknown) => isObjectId(a) && isObjectId(b) && a === b;
+const sameToken = (a: unknown, b: unknown) => isUuid(a) && isUuid(b) && a.toLowerCase() === b.toLowerCase();
 
 export function verifiedProgress(value: InterviewProgressResponse, session: InterviewSessionResponse): InterviewProgressResponse {
     if (!value || !sameId(value.interviewSessionId, session.interviewSessionId)
@@ -22,7 +23,7 @@ export function verifiedProgress(value: InterviewProgressResponse, session: Inte
             throw new Error("Invalid terminal interview progress.");
     } else if (q === null) {
         if (!value.nextQuestionDecisionPending) throw new Error("Current question is missing.");
-    } else if (!q || !isUuid(q.questionId) || !isUuid(q.answerToken) || !count(q.sequenceNumber)
+    } else if (!q || !isObjectId(q.questionId) || !isUuid(q.answerToken) || !count(q.sequenceNumber)
         || q.sequenceNumber < 1 || q.sequenceNumber > value.totalQuestions || !categories.includes(q.category)
         || !nonBlank(q.question) || typeof q.followUp !== "boolean" || !Array.isArray(q.skills)
         || !q.skills.every(nonBlank)) throw new Error("Invalid current question.");
@@ -32,19 +33,20 @@ export function verifiedProgress(value: InterviewProgressResponse, session: Inte
 export function buildAnswer(progress: InterviewProgressResponse | null, text: string): InterviewAnswerRequest | null {
     const q = progress?.currentQuestion;
     if (!progress || !q || !isActive(progress.status) || progress.allQuestionsAnswered || progress.nextQuestionDecisionPending
+        || !isObjectId(q.questionId) || !isUuid(q.answerToken)
         || !nonBlank(text) || text.length > MAX_ANSWER_LENGTH) return null;
     return { questionId: q.questionId, answerToken: q.answerToken, answerText: text.trim() };
 }
 
 export function sameQuestion(a: InterviewQuestionResponse | null, b: InterviewQuestionResponse | null): boolean {
-    return !!a && !!b && sameId(a.questionId, b.questionId) && sameId(a.answerToken, b.answerToken)
+    return !!a && !!b && sameId(a.questionId, b.questionId) && sameToken(a.answerToken, b.answerToken)
         && a.followUp === b.followUp && a.question === b.question && a.sequenceNumber === b.sequenceNumber;
 }
 
 /** A changed token or authoritative terminal flag establishes progression, not a local counter. */
 export function submissionResolved(progress: InterviewProgressResponse, sent: InterviewAnswerRequest): boolean {
     return !progress.nextQuestionDecisionPending && (progress.allQuestionsAnswered
-        || (!!progress.currentQuestion && !sameId(progress.currentQuestion.answerToken, sent.answerToken)));
+        || (!!progress.currentQuestion && !sameToken(progress.currentQuestion.answerToken, sent.answerToken)));
 }
 
 export function verifiedSubmission(value: InterviewProgressResponse, session: InterviewSessionResponse, previous: InterviewProgressResponse, sent: InterviewAnswerRequest): InterviewProgressResponse {

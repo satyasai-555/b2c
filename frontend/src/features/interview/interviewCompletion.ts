@@ -1,7 +1,7 @@
 import { verifiedProgress } from "./interviewExecution";
 import type { ExecutionSnapshot } from "./interviewExecution";
 import { verifiedSession } from "./readySession";
-import { isUuid } from "./setupRequest";
+import { isObjectId } from "../../lib/identifiers";
 import type { InterviewSessionResponse } from "./types/interviewSession";
 import type { InterviewEvaluationResponse, InterviewEvaluationReport } from "./types/interviewEvaluation";
 import type { CapturePhase } from "./recording/interviewCapture";
@@ -50,10 +50,10 @@ export function validateReport(r: InterviewEvaluationReport, total: number | nul
     if (!review || !Array.isArray(review.questions) || !review.questions.length || review.totalQuestionsAnalyzed !== review.questions.length || review.questions.length !== total) throw new Error("Invalid question review coverage.");
     const ids = new Set<string>();
     for (const q of review.questions) {
-        if (!q || !isUuid(q.questionId) || ids.has(q.questionId.toLowerCase()) || !["TECHNICAL_SKILL", "SOFT_SKILL", "BEHAVIORAL_COMPETENCY"].includes(q.category)
+        if (!q || !isObjectId(q.questionId) || ids.has(q.questionId) || !["TECHNICAL_SKILL", "SOFT_SKILL", "BEHAVIORAL_COMPETENCY"].includes(q.category)
             || !strings(q.skills) || !nonBlank(q.question) || !nonBlank(q.answerText) || !score(q.score)
             || !optionalText(q.benchmarkIdealAnswer) || !optionalText(q.commonMistake) || !optionalStrings(q.keyCriterionChecklistMapped) || !optionalStrings(q.conceptsMissed)) throw new Error("Invalid question review.");
-        ids.add(q.questionId.toLowerCase());
+        ids.add(q.questionId);
     }
 }
 export function verifiedEvaluation(value: InterviewEvaluationResponse, id: string): InterviewEvaluationResponse {
@@ -80,7 +80,7 @@ type EvaluationApi = {
     generateEvaluation: (id: string, signal?: AbortSignal) => Promise<InterviewEvaluationResponse>;
 };
 export async function readEvaluation(api: EvaluationApi, id: string, signal?: AbortSignal) {
-    if (!isUuid(id)) throw new Error("Invalid interview ID.");
+    if (!isObjectId(id)) throw new Error("Invalid interview ID.");
     signal?.throwIfAborted();
     const response = await api.getEvaluation(id, signal);
     signal?.throwIfAborted();
@@ -96,6 +96,6 @@ export async function generateEvaluation(api: EvaluationApi, previous: Interview
     return verified;
 }
 export function evaluationUrl(id: string): string {
-    if (!isUuid(id)) throw new Error("Invalid interview ID.");
+    if (!isObjectId(id)) throw new Error("Invalid interview ID.");
     return `/interview/evaluation?interviewSessionId=${encodeURIComponent(id)}`;
 }

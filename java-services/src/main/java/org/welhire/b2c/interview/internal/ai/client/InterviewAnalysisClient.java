@@ -13,7 +13,6 @@ import org.welhire.b2c.interview.internal.ai.dto.RoleBasedInterviewAnalysisReque
 import java.net.URI;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -115,9 +114,9 @@ public class InterviewAnalysisClient {
 
     private InterviewAnalysisResponse execute(
             String interviewType,
-            UUID interviewSessionId,
-            UUID cvId,
-            UUID jdId,
+            String interviewSessionId,
+            String cvId,
+            String jdId,
             Supplier<InterviewAnalysisResponse> action
     ) {
 
@@ -284,7 +283,7 @@ public class InterviewAnalysisClient {
             throw invalidResponse();
         }
 
-        Set<UUID> questionIds = new HashSet<>();
+        Set<String> questionIds = new HashSet<>();
 
         for (var question : questionReview.questions()) {
 

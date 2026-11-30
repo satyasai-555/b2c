@@ -31,13 +31,15 @@ public class CvAnalysisDocument {
     private Instant analyzedAt;
 
     public static CvAnalysisDocument create(
-            UUID cvId,
+            String cvId,
             UUID guestId,
             CvAnalysisRequest analysisRequest,
             CvAnalysisResponse analysisData,
             Instant analyzedAt
     ) {
-        Objects.requireNonNull(cvId, "cvId is required");
+        if (cvId == null || !cvId.matches("[0-9a-f]{24}")) {
+            throw new IllegalArgumentException("Invalid CV identifier");
+        }
         Objects.requireNonNull(guestId, "guestId is required");
         Objects.requireNonNull(analysisRequest, "analysisRequest is required");
         Objects.requireNonNull(analysisData, "analysisData is required");
@@ -56,7 +58,7 @@ public class CvAnalysisDocument {
         }
 
         var document = new CvAnalysisDocument();
-        document.cvId = cvId.toString();
+        document.cvId = cvId;
         document.guestId = guestId.toString();
         document.schemaVersion = 1;
         document.analysisRequest = analysisRequest;

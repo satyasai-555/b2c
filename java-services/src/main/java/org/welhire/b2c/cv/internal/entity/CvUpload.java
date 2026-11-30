@@ -30,6 +30,9 @@ public class CvUpload {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
+    @Column(name = "cv_id", nullable = false, updatable = false, unique = true, length = 24)
+    private String cvId;
+
     @Column(name = "guest_id", nullable = false, updatable = false)
     private UUID guestId;
 
@@ -66,6 +69,9 @@ public class CvUpload {
 
     @Column(name = "storage_version", length = 255)
     private String storageVersion;
+
+    @Column(name = "file_hash", length = 64)
+    private String fileHash;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 24)
@@ -108,7 +114,8 @@ public class CvUpload {
     private String analysisFailureCode;
 
     public static CvUpload reserve(
-            UUID cvId,
+            UUID id,
+            String cvId,
             UUID guestId,
             String originalFileName,
             String declaredContentType,
@@ -116,7 +123,10 @@ public class CvUpload {
             String objectKey,
             Instant createdAt
     ) {
-        requireNonNull(cvId, "cvId is required");
+        requireNonNull(id, "id is required");
+        if (cvId == null || !cvId.matches("[0-9a-f]{24}")) {
+            throw new IllegalArgumentException("Invalid CV identifier");
+        }
         requireNonNull(guestId, "guestId is required");
         requireNonNull(createdAt, "createdAt is required");
 
@@ -132,7 +142,8 @@ public class CvUpload {
 
         CvUpload upload = new CvUpload();
 
-        upload.id = cvId;
+        upload.id = id;
+        upload.cvId = cvId;
         upload.guestId = guestId;
         upload.originalFileName = originalFileName;
         upload.declaredContentType = declaredContentType;
@@ -194,6 +205,25 @@ public class CvUpload {
         parsingStartedAt = now;
         parsingCompletedAt = null;
         parsingFailureCode = null;
+    }
+
+    public void recordFileHash(String fileHash) {
+        if (cvUploadStatus != CvUploadStatus.UPLOADED
+                || parsingStatus != CvParsingStatus.PROCESSING) {
+            throw new IllegalStateException(
+                    "File hash can only be recorded during CV parsing."
+            );
+        }
+
+        if (fileHash == null || !fileHash.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Invalid SHA-256 file hash.");
+        }
+
+        if (this.fileHash != null && !this.fileHash.equals(fileHash)) {
+            throw new IllegalStateException("The CV file hash cannot be changed.");
+        }
+
+        this.fileHash = fileHash;
     }
 
     public void markParsingSucceeded(Instant now) {

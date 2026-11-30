@@ -4,11 +4,10 @@ import org.welhire.b2c.interview.QuestionCategory;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 public record InterviewEvaluationQuestionContext(
 
-        UUID questionId,
+        String questionId,
 
         Integer sequenceNumber,
 

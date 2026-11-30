@@ -13,7 +13,7 @@ export function prepareExecutionHandoff(subject: string, id: string, start: Inte
     handoff = subject ? { subject, value: { start: verifiedStart(start, id), microphoneDeviceId, cameraDeviceId } } : null;
 }
 export function readExecutionHandoff(subject: string, id: string): ExecutionHandoff | null {
-    return handoff?.subject === subject && handoff.value.start.session.interviewSessionId.toLowerCase() === id.toLowerCase() ? handoff.value : null;
+    return handoff?.subject === subject && handoff.value.start.session.interviewSessionId === id ? handoff.value : null;
 }
 export function clearExecutionHandoff(value: ExecutionHandoff | null) {
     if (handoff?.value === value) handoff = null;

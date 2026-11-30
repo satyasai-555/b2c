@@ -2,10 +2,9 @@ package org.welhire.b2c.cv.internal.web.dto;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
 
 public record InitializeCvUploadResponse(
-        UUID cvId,
+        String cvId,
         String status,
         UploadInstructions upload
 ) {

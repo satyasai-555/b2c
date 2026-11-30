@@ -8,7 +8,7 @@ public final class AnswerSubmissionToken {
     private AnswerSubmissionToken() {
     }
 
-    public static UUID mainQuestion(UUID questionId) {
+    public static UUID mainQuestion(String questionId) {
 
         return generate(
                 questionId + ":MAIN"
@@ -16,7 +16,7 @@ public final class AnswerSubmissionToken {
     }
 
     public static UUID followUp(
-            UUID questionId,
+            String questionId,
             int listPosition
     ) {
 

@@ -12,7 +12,6 @@ import org.welhire.b2c.interview.internal.web.dto.ParsedJdResponseDto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 @Mapper(
         componentModel = MappingConstants.ComponentModel.SPRING,
@@ -20,7 +19,7 @@ import java.util.UUID;
 )
 public interface JdParsingMapper {
 
-    @Mapping(target = "jdId", source = "jdId")
+    @Mapping(target = "jdId", ignore = true)
     @Mapping(target = "candidateId", source = "candidateId")
     @Mapping(target = "sourceType", source = "sourceType")
     @Mapping(target = "createdAt", source = "createdAt")
@@ -59,8 +58,7 @@ public interface JdParsingMapper {
     )
     ParsedJdDocument toDocument(
             JdParsingResponse response,
-            UUID jdId,
-            UUID candidateId,
+            String candidateId,
             ParsedJdDocument.SourceType sourceType,
             Instant createdAt
     );

@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.ai.client;
 
+import org.bson.types.ObjectId;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -22,7 +23,6 @@ import org.welhire.b2c.interview.internal.ai.dto.RoleBasedInterviewAnalysisReque
 
 import java.io.IOException;
 import java.net.URI;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
@@ -30,20 +30,19 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class InterviewAnalysisClientTest {
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CV_ID =
-            UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID JD_ID =
-            UUID.randomUUID();
+    private static final String JD_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID FIRST_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String FIRST_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SECOND_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String SECOND_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final URI ENDPOINT =
             URI.create(

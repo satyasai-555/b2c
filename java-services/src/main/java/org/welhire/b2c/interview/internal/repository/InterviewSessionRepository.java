@@ -44,11 +44,12 @@ public class InterviewSessionRepository {
                 selected_skills,
                 status,
                 created_at,
-                updated_at
+                updated_at,
+                id
             )
             VALUES (
                 ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                'CONFIGURED', ?, ?
+                'CONFIGURED', ?, ?, ?
             )
             """;
 
@@ -156,18 +157,10 @@ public class InterviewSessionRepository {
     private static final RowMapper<InterviewSession> ROW_MAPPER =
             (resultSet, rowNum) -> new InterviewSession(
 
-                    resultSet.getObject(
-                            "interview_session_id", UUID.class
-                    ),
-                    resultSet.getObject(
-                            "candidate_id", UUID.class
-                    ),
-                    resultSet.getObject(
-                            "cv_id", UUID.class
-                    ),
-                    resultSet.getObject(
-                            "jd_id", UUID.class
-                    ),
+                    resultSet.getString("interview_session_id"),
+                    resultSet.getString("candidate_id"),
+                    resultSet.getString("cv_id"),
+                    resultSet.getString("jd_id"),
                     InterviewType.valueOf(
                             resultSet.getString("interview_type")
                     ),
@@ -195,10 +188,7 @@ public class InterviewSessionRepository {
                     resultSet.getString("video_blob_url"),
                     readInstant(resultSet, "audio_updated_at"),
                     readInstant(resultSet, "video_updated_at"),
-                    resultSet.getObject(
-                            "interview_evaluation_id",
-                            UUID.class
-                    ),
+                    resultSet.getString("interview_evaluation_id"),
                     InterviewEvaluationStatus.valueOf(
                             resultSet.getString("interview_evaluation_status")
                     ),
@@ -256,19 +246,19 @@ public class InterviewSessionRepository {
 
                         try {
 
-                            statement.setObject(
+                            statement.setString(
                                     1, session.interviewSessionId()
                             );
 
-                            statement.setObject(
+                            statement.setString(
                                     2, session.candidateId()
                             );
 
-                            statement.setObject(
+                            statement.setString(
                                     3, session.cvId()
                             );
 
-                            statement.setObject(
+                            statement.setString(
                                     4, session.jdId()
                             );
 
@@ -304,6 +294,8 @@ public class InterviewSessionRepository {
                                     )
                             );
 
+                            statement.setObject(12, UUID.randomUUID());
+
                             return statement.executeUpdate();
 
                         } finally {
@@ -319,8 +311,8 @@ public class InterviewSessionRepository {
 
     public Optional<InterviewSession>
     findByInterviewSessionIdAndCandidateId(
-            UUID interviewSessionId,
-            UUID candidateId
+            String interviewSessionId,
+            String candidateId
     ) {
 
         return jdbcTemplate.query(
@@ -334,8 +326,8 @@ public class InterviewSessionRepository {
     }
 
     public int markStarting(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             Instant updatedAt
     ) {
 
@@ -348,8 +340,8 @@ public class InterviewSessionRepository {
     }
 
     public int markStarted(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             int totalQuestions,
             Instant startedAt
     ) {
@@ -375,8 +367,8 @@ public class InterviewSessionRepository {
     }
 
     public int markStartFailed(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             Instant updatedAt
     ) {
 
@@ -389,8 +381,8 @@ public class InterviewSessionRepository {
     }
 
     public int markInProgress(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             Instant updatedAt
     ) {
 
@@ -404,8 +396,8 @@ public class InterviewSessionRepository {
 
     public Optional<InterviewSession>
     findByInterviewSessionIdAndCandidateIdForUpdate(
-            UUID interviewSessionId,
-            UUID candidateId
+            String interviewSessionId,
+            String candidateId
     ) {
 
         var dataSource = jdbcTemplate.getDataSource();
@@ -421,9 +413,9 @@ public class InterviewSessionRepository {
             );
         }
 
-        List<UUID> lockedSessions = jdbcTemplate.queryForList(
+        List<String> lockedSessions = jdbcTemplate.queryForList(
                 LOCK_SESSION_SQL,
-                UUID.class,
+                String.class,
                 interviewSessionId,
                 candidateId
         );
@@ -440,8 +432,8 @@ public class InterviewSessionRepository {
     }
 
     public int markCompleted(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             Instant completedAt
     ) {
 
@@ -455,8 +447,8 @@ public class InterviewSessionRepository {
     }
 
     public int markTerminated(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             Instant terminatedAt
     ) {
 
@@ -470,8 +462,8 @@ public class InterviewSessionRepository {
     }
 
     public int saveRecordingUrl(
-            UUID interviewSessionId,
-            UUID candidateId,
+            String interviewSessionId,
+            String candidateId,
             RecordingType recordingType,
             String blobUrl,
             Instant updatedAt
@@ -493,9 +485,9 @@ public class InterviewSessionRepository {
     }
 
     public int markInterviewEvaluationProcessing(
-            UUID interviewSessionId,
-            UUID candidateId,
-            UUID interviewEvaluationId,
+            String interviewSessionId,
+            String candidateId,
+            String interviewEvaluationId,
             Instant updatedAt
     ) {
 
@@ -531,9 +523,9 @@ public class InterviewSessionRepository {
     }
 
     public int markInterviewEvaluationCompleted(
-            UUID interviewSessionId,
-            UUID candidateId,
-            UUID interviewEvaluationId,
+            String interviewSessionId,
+            String candidateId,
+            String interviewEvaluationId,
             Instant updatedAt
     ) {
 
@@ -566,9 +558,9 @@ public class InterviewSessionRepository {
     }
 
     public int markInterviewEvaluationFailed(
-            UUID interviewSessionId,
-            UUID candidateId,
-            UUID interviewEvaluationId,
+            String interviewSessionId,
+            String candidateId,
+            String interviewEvaluationId,
             Instant updatedAt
     ) {
 

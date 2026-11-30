@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -114,9 +115,9 @@ public class InterviewEvaluationService {
 
     public InterviewEvaluationDocument evaluateInterview(
 
-            UUID candidateId,
+            String candidateId,
 
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
         long startTime = System.nanoTime();
@@ -264,9 +265,9 @@ public class InterviewEvaluationService {
 
     public InterviewEvaluationResponseDto evaluateInterviewReport(
 
-            UUID candidateId,
+            String candidateId,
 
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
         /*
@@ -310,9 +311,9 @@ public class InterviewEvaluationService {
 
     public InterviewEvaluationResponseDto getInterviewEvaluation(
 
-            UUID candidateId,
+            String candidateId,
 
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
         long startTime = System.nanoTime();
@@ -512,7 +513,7 @@ public class InterviewEvaluationService {
         List<InterviewEvaluationQuestionContext> answeredQuestions =
                 loadAnsweredMainQuestions(session);
 
-        Map<UUID, InterviewEvaluationDocument.QuestionReview>
+        Map<String, InterviewEvaluationDocument.QuestionReview>
                 evaluationByQuestionId = new HashMap<>();
 
         for (var review :
@@ -531,7 +532,7 @@ public class InterviewEvaluationService {
             }
         }
 
-        Set<UUID> answeredQuestionIds =
+        Set<String> answeredQuestionIds =
                 answeredQuestions.stream()
 
                         .map(
@@ -606,9 +607,9 @@ public class InterviewEvaluationService {
 
     private EvaluationPlan prepareEvaluation(
 
-            UUID candidateId,
+            String candidateId,
 
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
         InterviewSession session =
@@ -679,7 +680,7 @@ public class InterviewEvaluationService {
             }
         }
 
-        Set<UUID> answeredMainQuestionIds =
+        Set<String> answeredMainQuestionIds =
                 loadAnsweredMainQuestionIds(session);
 
         log.info(
@@ -709,7 +710,7 @@ public class InterviewEvaluationService {
                         analysisClient
                 );
 
-        UUID interviewEvaluationId = UUID.randomUUID();
+        String interviewEvaluationId = new ObjectId().toHexString();
 
         int affectedRows =
                 interviewSessionRepository
@@ -1032,7 +1033,7 @@ public class InterviewEvaluationService {
         return persistedDocument;
     }
 
-    private Set<UUID> loadAnsweredMainQuestionIds(
+    private Set<String> loadAnsweredMainQuestionIds(
             InterviewSession session
     ) {
 
@@ -1089,13 +1090,14 @@ public class InterviewEvaluationService {
             );
         }
 
-        Map<UUID, InterviewQuestionsDocument.Question> questionMap =
+        Map<String, InterviewQuestionsDocument.Question> questionMap =
                 new HashMap<>();
 
         for (var question : questions) {
 
             if (question == null
                     || question.getQuestionId() == null
+                    || !question.getQuestionId().matches("[0-9a-f]{24}")
                     || question.getSequenceNumber() == null
                     || !hasText(question.getQuestion())
                     || questionMap.putIfAbsent(
@@ -1127,7 +1129,7 @@ public class InterviewEvaluationService {
             );
         }
 
-        Set<UUID> answeredQuestionIds = new HashSet<>();
+        Set<String> answeredQuestionIds = new HashSet<>();
 
         List<InterviewEvaluationQuestionContext> answeredQuestions =
                 new ArrayList<>();
@@ -1203,11 +1205,12 @@ public class InterviewEvaluationService {
 
             InterviewAnswerDocument answer,
 
-            Map<UUID, InterviewQuestionsDocument.Question> questionMap
+            Map<String, InterviewQuestionsDocument.Question> questionMap
     ) {
 
         if (answer == null
                 || answer.getQuestionId() == null
+                || !answer.getQuestionId().matches("[0-9a-f]{24}")
                 || !session.interviewSessionId().equals(
                 answer.getInterviewSessionId()
         )
@@ -1273,7 +1276,7 @@ public class InterviewEvaluationService {
 
     private void validateEvaluationCoverage(
 
-            Set<UUID> expectedQuestionIds,
+            Set<String> expectedQuestionIds,
 
             InterviewAnalysisResponse response
     ) {
@@ -1297,12 +1300,13 @@ public class InterviewEvaluationService {
             throw invalidAnalysisResponse();
         }
 
-        Set<UUID> evaluatedQuestionIds = new HashSet<>();
+        Set<String> evaluatedQuestionIds = new HashSet<>();
 
         for (var question : questionReview.questions()) {
 
             if (question == null
                     || question.questionId() == null
+                    || !question.questionId().matches("[0-9a-f]{24}")
                     || !evaluatedQuestionIds.add(
                     question.questionId()
             )) {
@@ -1367,12 +1371,13 @@ public class InterviewEvaluationService {
             );
         }
 
-        Set<UUID> questionIds = new HashSet<>();
+        Set<String> questionIds = new HashSet<>();
 
         for (var question : review.questions()) {
 
             if (question == null
                     || question.questionId() == null
+                    || !question.questionId().matches("[0-9a-f]{24}")
                     || !questionIds.add(
                     question.questionId()
             )) {
@@ -1514,9 +1519,9 @@ public class InterviewEvaluationService {
 
     private InterviewSession requireLockedSession(
 
-            UUID candidateId,
+            String candidateId,
 
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
         return interviewSessionRepository
@@ -1611,19 +1616,19 @@ public class InterviewEvaluationService {
 
     private void validateRequest(
 
-            UUID candidateId,
+            String candidateId,
 
-            UUID interviewSessionId
+            String interviewSessionId
     ) {
 
-        if (candidateId == null) {
+        if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
             throw new AccessDeniedException(
                     "Candidate identity is required"
             );
         }
 
-        if (interviewSessionId == null) {
+        if (interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}")) {
 
             throw new InterviewSessionException(
                     InterviewSessionException.Code.INVALID_REQUEST,
@@ -1722,7 +1727,7 @@ public class InterviewEvaluationService {
 
             InterviewSession session,
 
-            Set<UUID> answeredMainQuestionIds,
+            Set<String> answeredMainQuestionIds,
 
             Supplier<InterviewAnalysisResponse> analysisAction,
 
@@ -1750,7 +1755,7 @@ public class InterviewEvaluationService {
 
                 InterviewSession session,
 
-                Set<UUID> answeredMainQuestionIds,
+                Set<String> answeredMainQuestionIds,
 
                 Supplier<InterviewAnalysisResponse> analysisAction
         ) {
