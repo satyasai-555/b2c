@@ -1,0 +1,29 @@
+# Maven build output
+target/
+**/target/
+
+# Git
+.git/
+.gitignore
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Docker Compose configuration
+docker-compose.yml
+docker-compose.yaml

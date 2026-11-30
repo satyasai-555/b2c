@@ -1,0 +1,23 @@
+services:
+  java-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: welhire-b2c-java:local
+    container_name: welhire-b2c-java
+    ports:
+      - "127.0.0.1:9001:9001"
+    env_file:
+      - .env
+
+    environment:
+      SERVER_PORT: 9001
+
+    restart: unless-stopped
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
