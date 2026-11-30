@@ -13,7 +13,7 @@ public interface InterviewEvaluationRepository
         > {
 
     Optional<InterviewEvaluationDocument>
-    findByEvaluationIdAndInterviewSessionIdAndCandidateId(
+    findByInterviewEvaluationIdAndInterviewSessionIdAndCandidateId(
             UUID interviewEvaluationId,
             UUID interviewSessionId,
             UUID candidateId

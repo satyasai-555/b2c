@@ -116,12 +116,9 @@ public class InterviewGlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler({
-            HttpMessageNotReadableException.class,
-            MethodArgumentTypeMismatchException.class
-    })
+    @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<InterviewError> handleInvalidRequest(
-            Exception ex
+            HttpMessageNotReadableException ex
     ) {
 
         log.warn(
