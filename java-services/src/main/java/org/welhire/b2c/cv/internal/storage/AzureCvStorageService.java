@@ -18,7 +18,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -78,7 +77,7 @@ public class AzureCvStorageService {
     }
 
     public CvUploadTarget createUploadTarget(
-            UUID cvId,
+            String cvId,
             String contentType
     ) {
         Objects.requireNonNull(cvId, "cvId is required");
@@ -163,7 +162,7 @@ public class AzureCvStorageService {
     }
 
     public UploadedBlobDetails getUploadedBlobDetails(
-            UUID cvId,
+            String cvId,
             String objectKey
     ) {
         try {
@@ -222,7 +221,7 @@ public class AzureCvStorageService {
     }
 
     public byte[] downloadForParsing(
-            UUID cvId,
+            String cvId,
             String objectKey,
             String storageVersion,
             long expectedSizeBytes,

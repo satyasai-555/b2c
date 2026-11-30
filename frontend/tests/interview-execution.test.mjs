@@ -6,13 +6,13 @@ const require = createRequire(import.meta.url);
 const path = process.env.INTERVIEW_EXECUTION_COMPILED;
 const { verifiedProgress, buildAnswer, sameQuestion, submissionResolved, verifiedSubmission, elapsedLabel, loadExecution, sendAnswer, endExecution, canTerminate } = require(path);
 const { prepareExecutionHandoff, readExecutionHandoff, clearExecutionHandoff } = require(join(dirname(path),'executionHandoff.js'));
-const id = '12345678-1234-4321-8765-123456789abc';
-const cv = '22345678-1234-4321-8765-123456789abc';
-const qid = '32345678-1234-4321-8765-123456789abc';
+const id = '123456781234432187651234';
+const cv = '223456781234432187651234';
+const qid = '323456781234432187651234';
 const token = '42345678-1234-4321-8765-123456789abc';
 const token2 = '52345678-1234-4321-8765-123456789abc';
 const token3 = '62345678-1234-4321-8765-123456789abc';
-const qid2 = '72345678-1234-4321-8765-123456789abc';
+const qid2 = '723456781234432187651234';
 const session = {interviewSessionId:id, cvId:cv, jdId:null, interviewType:'ROLE_BASED', targetRole:'Java Developer', minExperience:3, maxExperience:5, selectedSkills:['Java'], status:'STARTED', totalQuestions:2, createdAt:'2026-11-29T00:00:00Z', updatedAt:'2026-11-29T00:01:00Z', startedAt:'2026-11-29T00:01:00Z', completedAt:null, terminatedAt:null, interviewEvaluationStatus:'NOT_STARTED'};
 const q = {questionId:qid, sequenceNumber:1, category:'TECHNICAL_SKILL', question:'Explain dependency injection.', skills:['Java'], followUp:false, answerToken:token};
 const p = {interviewSessionId:id,status:'STARTED',totalQuestions:2,answeredQuestions:0,allQuestionsAnswered:false,currentQuestion:q,nextQuestionDecisionPending:false};
@@ -52,3 +52,13 @@ test('no answer POST after cancellation',async()=>{const {api,calls}=makeApi();c
 test('single termination request and no evaluation',async()=>{const {api,calls}=makeApi();const result=await endExecution(api,snap);assert.equal(result.session.status,'TERMINATED');assert.equal(result.progress,null);assert.deepEqual(calls.map(c=>c[0]),['terminateSession']);});
 test('reject nonterminal termination response',async()=>{const {api}=makeApi({terminateSession:async()=>session});await assert.rejects(endExecution(api,snap));});
 test('block termination of completed or starting interview',async()=>{const {api,calls}=makeApi();for(const status of ['COMPLETED','STARTING','TERMINATED']){assert.equal(canTerminate(status),false);await assert.rejects(endExecution(api,{session:{...session,status},progress:null}));}assert.equal(calls.length,0);});
+
+test('same question still requires the same UUID answer token',()=>{
+    assert.equal(sameQuestion(q,{...q,answerToken:qid}),false);
+    assert.equal(sameQuestion(q,{...q,answerToken:token.toUpperCase()}),true);
+    assert.equal(submissionResolved(p,{...sent,answerToken:token.toUpperCase()}),false);
+});
+test('cannot construct answer with mixed identifier formats',()=>{
+    assert.equal(buildAnswer({...p,currentQuestion:{...q,questionId:token}},'Answer'),null);
+    assert.equal(buildAnswer({...p,currentQuestion:{...q,answerToken:qid}},'Answer'),null);
+});

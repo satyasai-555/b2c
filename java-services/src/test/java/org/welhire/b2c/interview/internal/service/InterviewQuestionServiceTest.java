@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -46,23 +47,22 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class InterviewQuestionServiceTest {
 
-    private static final UUID CANDIDATE_ID =
-            UUID.randomUUID();
+    private static final String CANDIDATE_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CV_ID =
-            UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID FIRST_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String FIRST_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SECOND_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String SECOND_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID THIRD_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String THIRD_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final String FIRST_QUESTION =
             "Explain dependency injection.";
@@ -112,7 +112,7 @@ class InterviewQuestionServiceTest {
 
     private InterviewSession session;
 
-    private Map<UUID, InterviewAnswerDocument> persistedAnswers;
+    private Map<String, InterviewAnswerDocument> persistedAnswers;
 
     @BeforeAll
     static void initializeValidator() {
@@ -176,7 +176,7 @@ class InterviewQuestionServiceTest {
         );
 
         lenient().when(
-                interviewAnswerRepository.findById(any(UUID.class))
+                interviewAnswerRepository.findById(any(String.class))
         ).thenAnswer(
                 invocation -> Optional.ofNullable(
                         persistedAnswers.get(
@@ -759,7 +759,7 @@ class InterviewQuestionServiceTest {
                 nextQuestionClient.getNextQuestion(any())
         ).thenReturn(
                 nextMainResponse(
-                        UUID.randomUUID(),
+                        new ObjectId().toHexString(),
                         "Unknown question"
                 )
         );
@@ -940,7 +940,7 @@ class InterviewQuestionServiceTest {
     }
 
     private NextQuestionResponse nextMainResponse(
-            UUID questionId,
+            String questionId,
             String question
     ) {
 
@@ -958,7 +958,7 @@ class InterviewQuestionServiceTest {
 
     private org.welhire.b2c.interview.internal.web.dto
             .InterviewProgressResponseDto submitMainAnswer(
-            UUID questionId,
+            String questionId,
             String answer
     ) {
 
@@ -1028,7 +1028,7 @@ class InterviewQuestionServiceTest {
     }
 
     private InterviewQuestionsDocument.Question createQuestion(
-            UUID questionId,
+            String questionId,
             int sequence,
             String questionText
     ) {
@@ -1225,8 +1225,8 @@ class InterviewQuestionServiceTest {
     @Test
     void shouldRejectInterviewNotOwnedByCandidate() {
 
-        UUID anotherCandidateId =
-                UUID.randomUUID();
+        String anotherCandidateId =
+                new ObjectId().toHexString();
 
         when(
                 interviewSessionRepository

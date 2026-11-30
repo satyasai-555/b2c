@@ -13,8 +13,8 @@ import java.util.UUID;
 public interface CvUploadRepository
         extends JpaRepository<CvUpload, UUID> {
 
-    Optional<CvUpload> findByIdAndGuestId(
-            UUID cvId,
+    Optional<CvUpload> findByCvIdAndGuestId(
+            String cvId,
             UUID guestId
     );
 
@@ -22,11 +22,11 @@ public interface CvUploadRepository
     @Query("""
         select upload
         from CvUpload upload
-        where upload.id = :cvId
+        where upload.cvId = :cvId
           and upload.guestId = :guestId
         """)
     Optional<CvUpload> findOwnedUploadForUpdate(
-            @Param("cvId") UUID cvId,
+            @Param("cvId") String cvId,
             @Param("guestId") UUID guestId
     );
 }

@@ -1,3 +1,4 @@
+import { isObjectId, isUuid } from "../lib/identifiers";
 import type { RoleSkillsRequest, RoleSkillsResponse } from "../features/interview/types/interviewSetup";
 import type {
     InterviewSessionRequest, InterviewSessionResponse, InterviewStartResponse,
@@ -25,10 +26,9 @@ export class InterviewApiError extends Error {
 
 const BASE = "/api/v1/interview";
 const JD_BASE = "/api/v1/jds";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sessionPath(id: string): string {
-    if (!UUID.test(id)) {
+    if (!isObjectId(id)) {
         throw new InterviewApiError(0, "INVALID_REQUEST", "Invalid interview session ID.");
     }
     return `${BASE}/${id}`;
@@ -42,7 +42,7 @@ function recordingPath(id: string, type: RecordingType): string {
 }
 
 function jdPath(id: string): string {
-    if (typeof id !== "string" || !UUID.test(id)) {
+    if (!isObjectId(id)) {
         throw new InterviewApiError(0, "INVALID_REQUEST", "Invalid job description ID.");
     }
     return `${JD_BASE}/${id}`;
@@ -104,7 +104,7 @@ function verifiedJd(data: unknown, expectedId?: string): ParsedJdResponse {
     if (data === null || typeof data !== "object" || Array.isArray(data)) throw invalid();
     const record = data as Record<string, unknown>;
     const id = record.jdId;
-    if (typeof id !== "string" || !UUID.test(id) || (expectedId !== undefined && id.toLowerCase() !== expectedId.toLowerCase())) throw invalid();
+    if (!isObjectId(id) || (expectedId !== undefined && id !== expectedId)) throw invalid();
     const context = {} as Record<JdEditableField, string | null>;
     for (const field of Object.keys(JD_FIELD_LIMITS) as JdEditableField[]) {
         const value = record[field];
@@ -221,6 +221,20 @@ export function createInterviewApi(
     const get = <T>(path: string, signal?: AbortSignal) => request<T>(path, "GET", undefined, signal);
     const post = <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>(path, "POST", body, signal);
 
+    function checkedSetup(payload: InterviewSessionRequest): InterviewSessionRequest {
+        if (!isObjectId(payload?.cvId)
+            || (payload.interviewType === "JD_BASED" ? !isObjectId(payload.jdId)
+                : payload.interviewType !== "ROLE_BASED" || payload.jdId !== null)) {
+            throw new InterviewApiError(0, "INVALID_REQUEST", "Invalid CV or job description ID.");
+        }
+        return payload;
+    }
+    function checkedAnswer(payload: InterviewAnswerRequest): InterviewAnswerRequest {
+        if (!isObjectId(payload?.questionId) || !isUuid(payload.answerToken)) {
+            throw new InterviewApiError(0, "INVALID_REQUEST", "Invalid question ID or answer token.");
+        }
+        return payload;
+    }
     return {
         parseJdText: (payload: JdTextParsingRequest, signal?: AbortSignal) =>
             post<unknown>(`${JD_BASE}/parse`, jdTextBody(payload), signal).then(data => verifiedJd(data)),
@@ -233,7 +247,7 @@ export function createInterviewApi(
         recommendRoleSkills: (payload: RoleSkillsRequest, signal?: AbortSignal) =>
             post<RoleSkillsResponse>("/api/v1/interview-setups/role-skills", payload, signal),
         createSession: (payload: InterviewSessionRequest, signal?: AbortSignal) =>
-            post<InterviewSessionResponse>(BASE, payload, signal),
+            post<InterviewSessionResponse>(BASE, checkedSetup(payload), signal),
         getSession: (id: string, signal?: AbortSignal) =>
             get<InterviewSessionResponse>(sessionPath(id), signal),
         startSession: (id: string, signal?: AbortSignal) =>
@@ -241,7 +255,7 @@ export function createInterviewApi(
         getCurrentQuestion: (id: string, signal?: AbortSignal) =>
             get<InterviewProgressResponse>(`${sessionPath(id)}/questions/current`, signal),
         submitAnswer: (id: string, payload: InterviewAnswerRequest, signal?: AbortSignal) =>
-            post<InterviewProgressResponse>(`${sessionPath(id)}/answers`, payload, signal),
+            post<InterviewProgressResponse>(`${sessionPath(id)}/answers`, checkedAnswer(payload), signal),
         completeSession: (id: string, signal?: AbortSignal) =>
             post<InterviewSessionResponse>(`${sessionPath(id)}/complete`, undefined, signal),
         terminateSession: (id: string, signal?: AbortSignal) =>

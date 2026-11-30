@@ -16,7 +16,6 @@ import org.welhire.b2c.cv.internal.ai.dto.CvParsingRequest;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,8 +28,7 @@ class CvParsingClientTests {
     private static final URI ENDPOINT =
             URI.create("https://ai.example.test/cv_parsing/");
 
-    private static final UUID CV_ID =
-            UUID.fromString("b31bde05-7880-4208-9708-2338ab40d2a1");
+    private static final String CV_ID = "0123456789abcdef01234567";
 
     private MockRestServiceServer server;
     private CvParsingClient client;

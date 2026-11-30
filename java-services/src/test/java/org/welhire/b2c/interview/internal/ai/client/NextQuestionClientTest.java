@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.ai.client;
 
+import org.bson.types.ObjectId;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -20,7 +21,6 @@ import org.welhire.b2c.interview.internal.ai.dto.NextQuestionResponse;
 
 import java.io.IOException;
 import java.net.URI;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
@@ -28,14 +28,14 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class NextQuestionClientTest {
 
-    private static final UUID INTERVIEW_SESSION_ID =
-            UUID.randomUUID();
+    private static final String INTERVIEW_SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CURRENT_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String CURRENT_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID NEXT_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String NEXT_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final String ANSWER =
             "Dependency injection provides object dependencies.";
@@ -258,10 +258,22 @@ class NextQuestionClientTest {
                     "question": "%s"
                 }
                 """.formatted(
-                UUID.randomUUID(),
+                new ObjectId().toHexString(),
                 FOLLOW_UP_QUESTION
         ));
 
+        assertInvalidResponse();
+    }
+
+    @Test
+    void shouldRejectLegacyUuidAsNextMainQuestionId() {
+        stubResponse("""
+                {
+                    "questionId": "550e8400-e29b-41d4-a716-446655440000",
+                    "followUp": false,
+                    "question": "Explain dependency injection."
+                }
+                """);
         assertInvalidResponse();
     }
 

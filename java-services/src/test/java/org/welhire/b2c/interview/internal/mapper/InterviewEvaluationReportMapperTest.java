@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.mapper;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.welhire.b2c.interview.QuestionCategory;
@@ -14,15 +15,14 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class InterviewEvaluationReportMapperTest {
 
-    private static final UUID QUESTION_ID =
-            UUID.randomUUID();
+    private static final String QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final Instant EVALUATED_AT =
             Instant.parse("2026-11-28T10:30:00Z");
@@ -431,11 +431,11 @@ class InterviewEvaluationReportMapperTest {
 
         return new InterviewEvaluationDocument(
 
-                UUID.randomUUID(),
+                new ObjectId().toHexString(),
 
-                UUID.randomUUID(),
+                new ObjectId().toHexString(),
 
-                UUID.randomUUID(),
+                new ObjectId().toHexString(),
 
                 new InterviewEvaluationDocument
                         .InterviewPerformance(

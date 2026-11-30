@@ -3,11 +3,10 @@ package org.welhire.b2c.interview.internal.web.dto;
 import org.welhire.b2c.interview.QuestionCategory;
 
 import java.util.List;
-import java.util.UUID;
 
 public record InterviewQuestionReviewResponseDto(
 
-        UUID questionId,
+        String questionId,
 
         QuestionCategory category,
 

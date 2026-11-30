@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { acquireSessionLease, executionNavigationRisk, permitNavigation } = require(process.env.INTERVIEW_SAFETY_COMPILED);
-const id = "b13e50d9-721a-4c04-bde9-37a0c468ab11";
+const id = "b13e50d9721a4c04bde937a0";
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function mockLocks() {
     const occupied = new Set(), requests = [];
@@ -29,7 +29,7 @@ test("explicit acquisition after release succeeds", async () => {
     const next=acquireSessionLease(locks,id,()=>{}); assert.equal(next.held(),true); await next.release();
 });
 test("different session locks are independent", async () => {
-    const locks=mockLocks(); const a=acquireSessionLease(locks,id,()=>{}); const b=acquireSessionLease(locks,"d13e50d9-721a-4c04-bde9-37a0c468ab22",()=>{});
+    const locks=mockLocks(); const a=acquireSessionLease(locks,id,()=>{}); const b=acquireSessionLease(locks,"d13e50d9721a4c04bde937a0",()=>{});
     assert.ok(a.held()&&b.held()); await Promise.all([a.release(),b.release()]);
 });
 test("unsupported browser fails closed", async () => {

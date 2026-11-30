@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +22,6 @@ import org.welhire.b2c.interview.internal.web.dto.InterviewQuestionResponseDto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,17 +29,16 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class InterviewLifecycleFollowUpTest {
 
-    private static final UUID CANDIDATE_ID =
-            UUID.randomUUID();
+    private static final String CANDIDATE_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CV_ID =
-            UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID QUESTION_ID =
-            UUID.randomUUID();
+    private static final String QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final int TOTAL_QUESTIONS = 5;
 

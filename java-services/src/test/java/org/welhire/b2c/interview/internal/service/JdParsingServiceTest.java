@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +32,6 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -40,9 +40,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class JdParsingServiceTest {
 
-    private static final UUID CANDIDATE_ID = UUID.randomUUID();
+    private static final String CANDIDATE_ID = new ObjectId().toHexString();
 
-    private static final UUID JD_ID = UUID.randomUUID();
+    private static final String JD_ID = new ObjectId().toHexString();
 
     private static final URI MOCK_ENDPOINT =
             URI.create("https://mock.invalid/jd_parsing_main/");
@@ -96,12 +96,17 @@ class JdParsingServiceTest {
                 .thenReturn(aiResponse);
 
         when(parsedJdRepository.insert(any(ParsedJdDocument.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    ParsedJdDocument document = invocation.getArgument(0);
+                    assertNull(document.getJdId());
+                    document.setJdId(JD_ID); // Simulate MongoDB-generated ID.
+                    return document;
+                });
 
         ParsedJdResponseDto response =
                 jdParsingService.parseText(CANDIDATE_ID, request);
 
-        assertNotNull(response.jdId());
+        assertEquals(JD_ID, response.jdId());
 
         assertEquals(aiResponse.jobTitle(), response.jobTitle());
 
@@ -148,12 +153,17 @@ class JdParsingServiceTest {
                 .thenReturn(createAiResponse());
 
         when(parsedJdRepository.insert(any(ParsedJdDocument.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    ParsedJdDocument document = invocation.getArgument(0);
+                    assertNull(document.getJdId());
+                    document.setJdId(JD_ID); // Simulate MongoDB-generated ID.
+                    return document;
+                });
 
         ParsedJdResponseDto response =
                 jdParsingService.parseFile(CANDIDATE_ID, file);
 
-        assertNotNull(response.jdId());
+        assertEquals(JD_ID, response.jdId());
 
         assertFalse(response.suggestedSkills().isEmpty());
 

@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,6 @@ import org.welhire.b2c.interview.internal.web.dto.InterviewStartResponseDto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -39,13 +39,13 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class InterviewStartServiceTest {
 
-    private static final UUID CANDIDATE_ID = UUID.randomUUID();
+    private static final String CANDIDATE_ID = new ObjectId().toHexString();
 
-    private static final UUID CV_ID = UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID JD_ID = UUID.randomUUID();
+    private static final String JD_ID = new ObjectId().toHexString();
 
-    private static final UUID INTERVIEW_SESSION_ID = UUID.randomUUID();
+    private static final String INTERVIEW_SESSION_ID = new ObjectId().toHexString();
 
     private static final Instant CREATED_AT =
             Instant.parse("2026-11-27T10:30:00Z");
@@ -280,8 +280,8 @@ class InterviewStartServiceTest {
 
         verify(interviewSessionRepository, never())
                 .markStarted(
-                        any(UUID.class),
-                        any(UUID.class),
+                        any(String.class),
+                        any(String.class),
                         anyInt(),
                         any(Instant.class)
                 );
@@ -521,7 +521,7 @@ class InterviewStartServiceTest {
                 createQuestionsDocument(session);
 
         // Simulate inconsistent persisted ownership data.
-        questionsDocument.setCandidateId(UUID.randomUUID());
+        questionsDocument.setCandidateId(new ObjectId().toHexString());
 
         stubSession(session);
 
@@ -569,8 +569,8 @@ class InterviewStartServiceTest {
         // Retain STARTING for recovery and do not regenerate AI questions.
         verify(interviewSessionRepository, never())
                 .markStartFailed(
-                        any(UUID.class),
-                        any(UUID.class),
+                        any(String.class),
+                        any(String.class),
                         any(Instant.class)
                 );
 
@@ -686,23 +686,23 @@ class InterviewStartServiceTest {
 
         verify(interviewSessionRepository, never())
                 .markStarting(
-                        any(UUID.class),
-                        any(UUID.class),
+                        any(String.class),
+                        any(String.class),
                         any(Instant.class)
                 );
 
         verify(interviewSessionRepository, never())
                 .markStarted(
-                        any(UUID.class),
-                        any(UUID.class),
+                        any(String.class),
+                        any(String.class),
                         anyInt(),
                         any(Instant.class)
                 );
 
         verify(interviewSessionRepository, never())
                 .markStartFailed(
-                        any(UUID.class),
-                        any(UUID.class),
+                        any(String.class),
+                        any(String.class),
                         any(Instant.class)
                 );
     }

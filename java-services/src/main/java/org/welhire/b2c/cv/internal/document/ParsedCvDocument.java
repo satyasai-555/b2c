@@ -28,13 +28,16 @@ public class ParsedCvDocument {
     private Instant parsedAt;
 
     public static ParsedCvDocument create(
-            UUID cvId,
+            String cvId,
             UUID guestId,
             CvParsingResponse parsedData
     ) {
+        if (cvId == null || !cvId.matches("[0-9a-f]{24}")) {
+            throw new IllegalArgumentException("Invalid CV identifier");
+        }
         ParsedCvDocument document = new ParsedCvDocument();
 
-        document.cvId = Objects.requireNonNull(cvId).toString();
+        document.cvId = Objects.requireNonNull(cvId);
         document.guestId = Objects.requireNonNull(guestId).toString();
         document.schemaVersion = 1;
         document.parsedData = Objects.requireNonNull(parsedData);

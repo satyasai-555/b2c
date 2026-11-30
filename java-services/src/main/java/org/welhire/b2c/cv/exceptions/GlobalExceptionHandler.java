@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.welhire.b2c.cv.internal.web.controller.CvUploadController;
 import org.welhire.b2c.guest.exceptions.InvalidGuestCredentialException;
 
@@ -37,7 +38,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             MethodArgumentNotValidException.class,
             HttpMessageNotReadableException.class,
-            MethodArgumentTypeMismatchException.class
+            MethodArgumentTypeMismatchException.class,
+            HandlerMethodValidationException.class
     })
     public ResponseEntity<UploadError> handleInvalidRequest(
             Exception exception

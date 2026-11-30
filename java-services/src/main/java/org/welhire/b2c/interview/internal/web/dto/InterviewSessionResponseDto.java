@@ -6,12 +6,11 @@ import org.welhire.b2c.interview.InterviewType;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 public record InterviewSessionResponseDto(
-        UUID interviewSessionId,
-        UUID cvId,
-        UUID jdId,
+        String interviewSessionId,
+        String cvId,
+        String jdId,
         InterviewType interviewType,
         String targetRole,
         Integer minExperience,

@@ -1,4 +1,4 @@
-import { isUuid } from "./setupRequest";
+import { isObjectId, isUuid } from "../../lib/identifiers";
 import type { InterviewSessionResponse, InterviewStartResponse, InterviewStatus } from "./types/interviewSession";
 
 const statuses: readonly InterviewStatus[] = ["CONFIGURED", "STARTING", "STARTED", "START_FAILED", "IN_PROGRESS", "COMPLETED", "TERMINATED"];
@@ -6,22 +6,22 @@ const evaluationStatuses = ["NOT_STARTED", "PROCESSING", "COMPLETED", "FAILED"];
 const categories = ["TECHNICAL_SKILL", "SOFT_SKILL", "BEHAVIORAL_COMPETENCY"];
 const validCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 const nonBlank = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
-const sameId = (a: unknown, b: string) => isUuid(a) && a.toLowerCase() === b.toLowerCase();
+const sameId = (a: unknown, b: string) => isObjectId(a) && isObjectId(b) && a === b;
 
 export function readSessionId(search: string): string | null {
     const ids = new URLSearchParams(search).getAll("interviewSessionId");
-    return ids.length === 1 && isUuid(ids[0]) ? ids[0].toLowerCase() : null;
+    return ids.length === 1 && isObjectId(ids[0]) ? ids[0] : null;
 }
 
 export function verifiedSession(response: InterviewSessionResponse | null | undefined, id: string): InterviewSessionResponse {
-    if (!response || !sameId(response.interviewSessionId, id) || !isUuid(response.cvId)
+    if (!response || !sameId(response.interviewSessionId, id) || !isObjectId(response.cvId)
         || !statuses.includes(response.status) || !evaluationStatuses.includes(response.interviewEvaluationStatus)
         || !Array.isArray(response.selectedSkills) || !response.selectedSkills.length
         || !response.selectedSkills.every(nonBlank)
         || (response.totalQuestions !== null && !validCount(response.totalQuestions))
         || (response.interviewType !== "ROLE_BASED" && response.interviewType !== "JD_BASED")
         || (response.interviewType === "ROLE_BASED" && (!nonBlank(response.targetRole) || response.jdId !== null))
-        || (response.interviewType === "JD_BASED" && !isUuid(response.jdId))) {
+        || (response.interviewType === "JD_BASED" && !isObjectId(response.jdId))) {
         throw new Error("The interview session response could not be verified.");
     }
     return response;
@@ -43,7 +43,7 @@ export function verifiedStart(response: InterviewStartResponse, id: string): Int
     const session = verifiedSession(response?.session, id);
     const q = response.firstQuestion;
     if (session.status !== "STARTED" || !validCount(session.totalQuestions) || !nonBlank(session.startedAt)
-        || !q || !isUuid(q.questionId) || !isUuid(q.answerToken) || q.followUp !== false
+        || !q || !isObjectId(q.questionId) || !isUuid(q.answerToken) || q.followUp !== false
         || !validCount(q.sequenceNumber) || q.sequenceNumber > session.totalQuestions
         || !categories.includes(q.category) || !nonBlank(q.question)
         || !Array.isArray(q.skills) || !q.skills.every(nonBlank)) {
@@ -53,7 +53,7 @@ export function verifiedStart(response: InterviewStartResponse, id: string): Int
 }
 
 export function sessionUrl(id: string): string {
-    if (!isUuid(id)) throw new Error("Invalid interview session ID.");
+    if (!isObjectId(id)) throw new Error("Invalid interview session ID.");
     return `/interview/session?interviewSessionId=${encodeURIComponent(id)}`;
 }
 

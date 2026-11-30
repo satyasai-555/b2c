@@ -15,7 +15,6 @@ import org.welhire.b2c.interview.internal.web.dto.InterviewProgressResponseDto;
 import org.welhire.b2c.interview.internal.web.dto.InterviewSessionResponseDto;
 
 import java.time.Instant;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -29,8 +28,8 @@ public class InterviewLifecycleService {
 
     @Transactional(transactionManager = "transactionManager")
     public InterviewSessionResponseDto completeSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return execute(
@@ -42,8 +41,8 @@ public class InterviewLifecycleService {
 
     @Transactional(transactionManager = "transactionManager")
     public InterviewSessionResponseDto terminateSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return execute(
@@ -57,9 +56,9 @@ public class InterviewLifecycleService {
             InterviewSession session
     ) {
 
-        UUID candidateId = session.candidateId();
+        String candidateId = session.candidateId();
 
-        UUID interviewSessionId = session.interviewSessionId();
+        String interviewSessionId = session.interviewSessionId();
 
         if (session.status() == InterviewStatus.COMPLETED) {
 
@@ -157,9 +156,9 @@ public class InterviewLifecycleService {
             InterviewSession session
     ) {
 
-        UUID candidateId = session.candidateId();
+        String candidateId = session.candidateId();
 
-        UUID interviewSessionId = session.interviewSessionId();
+        String interviewSessionId = session.interviewSessionId();
 
         if (session.status() == InterviewStatus.TERMINATED) {
 
@@ -213,8 +212,8 @@ public class InterviewLifecycleService {
     }
 
     private InterviewSession requireLockedSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return interviewSessionRepository
@@ -232,8 +231,8 @@ public class InterviewLifecycleService {
     }
 
     private InterviewSession requireUpdatedSession(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             InterviewStatus expectedStatus
     ) {
 
@@ -275,8 +274,8 @@ public class InterviewLifecycleService {
 
     private InterviewSessionResponseDto execute(
             Operation operation,
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         long startTime = System.nanoTime();
@@ -291,14 +290,14 @@ public class InterviewLifecycleService {
 
         try {
 
-            if (candidateId == null) {
+            if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
                 throw new AccessDeniedException(
                         "Candidate identity is required"
                 );
             }
 
-            if (interviewSessionId == null) {
+            if (interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}")) {
 
                 throw new InterviewSessionException(
                         InterviewSessionException.Code.INVALID_REQUEST,

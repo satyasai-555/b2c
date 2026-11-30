@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.exceptions;
 
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -232,6 +233,19 @@ public class InterviewGlobalExceptionHandler {
                         "code", "INVALID_REQUEST",
                         "message", "Required file is missing"
                 ));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<InterviewError> handleInvalidParameter(
+            HandlerMethodValidationException exception
+    ) {
+        // Only input violations should be translated to 400.
+        if (exception.isForReturnValue()) {
+            return error(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "INTERNAL_ERROR", "Invalid response");
+        }
+        return error(HttpStatus.BAD_REQUEST,
+                "INVALID_REQUEST", "Invalid request parameter");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

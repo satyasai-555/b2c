@@ -19,15 +19,24 @@ spring:
           audiences:
             - ${KEYCLOAK_API_AUDIENCE:welhire-b2c-java}
 
+    security:
+      oauth2:
+        resourceserver:
+          jwt:
+            issuer-uri: ${KEYCLOAK_ISSUER_URL:http://localhost:8081/realms/welhire}
+            jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/welhire/protocol/openid-connect/certs}
+            audiences:
+              - ${KEYCLOAK_API_AUDIENCE:welhire-b2c-java}
+
 app:
   session:
     secure-cookie: false
 
   storage:
     azure:
-      connection-string: "UseDevelopmentStorage=true"
-      cv-container: cv-uploads
+      connection-string: ${B2C_AZURE_STORAGE_CONNECTION_STRING}
       allowed-origin: "http://localhost:5173"
+
 
 integrations:
   ai:

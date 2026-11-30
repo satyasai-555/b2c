@@ -21,6 +21,7 @@ public class CvGoals {
 
     @Id
     @Column(name = "cv_id", nullable = false, updatable = false)
+    // Existing relational key: cv_uploads.id, not the public CV ObjectId.
     private UUID cvId;
 
     @Column(name = "target_role", nullable = false, length = 200)

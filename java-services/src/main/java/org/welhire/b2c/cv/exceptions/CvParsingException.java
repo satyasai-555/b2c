@@ -1,6 +1,5 @@
 package org.welhire.b2c.cv.exceptions;
 
-import java.util.UUID;
 
 public class CvParsingException extends RuntimeException {
 
@@ -12,12 +11,12 @@ public class CvParsingException extends RuntimeException {
         INVALID_RESPONSE
     }
 
-    private final UUID cvId;
+    private final String cvId;
     private final Code code;
     private final Integer downstreamStatus;
 
     public CvParsingException(
-            UUID cvId,
+            String cvId,
             Code code,
             String message,
             Integer downstreamStatus
@@ -28,7 +27,7 @@ public class CvParsingException extends RuntimeException {
         this.downstreamStatus = downstreamStatus;
     }
 
-    public UUID getCvId() {
+    public String getCvId() {
         return cvId;
     }
 

@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.ai.client;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +22,6 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,26 +29,25 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class MockInterviewAnalysisApiTest {
 
-    private static final UUID SESSION_ID =
-            UUID.randomUUID();
+    private static final String SESSION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CANDIDATE_ID =
-            UUID.randomUUID();
+    private static final String CANDIDATE_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID CV_ID =
-            UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID JD_ID =
-            UUID.randomUUID();
+    private static final String JD_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID FIRST_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String FIRST_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID SECOND_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String SECOND_QUESTION_ID =
+            new ObjectId().toHexString();
 
-    private static final UUID THIRD_QUESTION_ID =
-            UUID.randomUUID();
+    private static final String THIRD_QUESTION_ID =
+            new ObjectId().toHexString();
 
     private static final URI ENDPOINT =
             URI.create(
@@ -445,7 +444,7 @@ class MockInterviewAnalysisApiTest {
 
     private InterviewQuestionsDocument.Question createQuestion(
 
-            UUID questionId,
+            String questionId,
 
             int sequenceNumber,
 
@@ -480,7 +479,7 @@ class MockInterviewAnalysisApiTest {
     }
 
     private InterviewAnswerDocument createAnswer(
-            UUID questionId,
+            String questionId,
             int sequenceNumber
     ) {
 

@@ -1,3 +1,4 @@
+import { isObjectId } from "../lib/identifiers";
 import { CvApiError, cvRequest } from "./cvApiClient";
 
 const CV_UPLOADS_PATH = "/api/v1/cv-uploads";
@@ -58,7 +59,17 @@ export type CvAnalysisPreviewResponse = {
 };
 
 function cvPath(cvId: string): string {
+    if (!isObjectId(cvId)) {
+        throw new CvApiError(0, "INVALID_REQUEST", "Invalid CV ID.");
+    }
     return `${CV_UPLOADS_PATH}/${encodeURIComponent(cvId)}`;
+}
+
+function verifiedCv<T extends { cvId: string }>(value: T, expectedId?: string): T {
+    if (!isObjectId(value?.cvId) || (expectedId !== undefined && value.cvId !== expectedId)) {
+        throw new CvApiError(200, "INVALID_SERVER_RESPONSE", "The server returned an invalid or unrelated CV ID.");
+    }
+    return value;
 }
 
 function getFileContentType(file: File): string {
@@ -92,7 +103,7 @@ async function initializeUpload(
             contentType: getFileContentType(file),
             sizeBytes: file.size,
         },
-    });
+    }).then(value => verifiedCv(value));
 }
 
 async function uploadFile(
@@ -125,7 +136,7 @@ function completeUpload(
         {
             method: "POST",
         },
-    );
+    ).then(value => verifiedCv(value, cvId));
 }
 
 function saveGoals(
@@ -135,7 +146,7 @@ function saveGoals(
     return cvRequest<CvGoalsResponse>(`${cvPath(cvId)}/goals`, {
         method: "PUT",
         body: goals,
-    });
+    }).then(value => verifiedCv(value, cvId));
 }
 
 function analyze(
@@ -146,7 +157,7 @@ function analyze(
         {
             method: "POST",
         },
-    );
+    ).then(value => verifiedCv(value, cvId));
 }
 
 function getPreview(
@@ -154,7 +165,7 @@ function getPreview(
 ): Promise<CvAnalysisPreviewResponse> {
     return cvRequest<CvAnalysisPreviewResponse>(
         `${cvPath(cvId)}/analysis/preview`,
-    );
+    ).then(value => verifiedCv(value, cvId));
 }
 
 export const cvApi = {

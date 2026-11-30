@@ -2,11 +2,10 @@ package org.welhire.b2c.interview.internal.web.dto;
 
 import org.welhire.b2c.interview.InterviewStatus;
 
-import java.util.UUID;
 
 public record InterviewProgressResponseDto(
 
-        UUID interviewSessionId,
+        String interviewSessionId,
 
         InterviewStatus status,
 

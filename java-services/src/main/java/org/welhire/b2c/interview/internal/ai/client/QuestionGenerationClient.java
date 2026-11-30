@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -57,7 +56,7 @@ public class QuestionGenerationClient {
             RoleBasedQuestionGenerationRequest request
     ) {
 
-        UUID cvId = request != null
+        String cvId = request != null
                 ? request.cvId()
                 : null;
 
@@ -92,11 +91,11 @@ public class QuestionGenerationClient {
             JdBasedQuestionGenerationRequest request
     ) {
 
-        UUID cvId = request != null
+        String cvId = request != null
                 ? request.cvId()
                 : null;
 
-        UUID jdId = request != null
+        String jdId = request != null
                 ? request.jdId()
                 : null;
 
@@ -130,8 +129,8 @@ public class QuestionGenerationClient {
 
     private QuestionGenerationResponse executeGeneration(
             InterviewType interviewType,
-            UUID cvId,
-            UUID jdId,
+            String cvId,
+            String jdId,
             Supplier<QuestionGenerationResponse> generationOperation
     ) {
 

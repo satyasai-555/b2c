@@ -11,7 +11,6 @@ import org.welhire.b2c.interview.QuestionCategory;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -19,12 +18,12 @@ import java.util.UUID;
 @Document(collection = "interview_questions")
 public class InterviewQuestionsDocument {
     @Id
-    private UUID interviewSessionId;
-    private UUID candidateId;
+    private String interviewSessionId;
+    private String candidateId;
     private InterviewType interviewType;
     private List<Question> questions = List.of();
     private Instant createdAt;
-    private UUID currentQuestionId;
+    private String currentQuestionId;
     private boolean questionExecutionCompleted;
 
     @Version
@@ -34,7 +33,7 @@ public class InterviewQuestionsDocument {
     @Setter
     @NoArgsConstructor
     public static class Question {
-        private UUID questionId;
+        private String questionId;
         private Integer sequenceNumber;
         private QuestionCategory category;
         private String question;

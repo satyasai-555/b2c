@@ -56,7 +56,7 @@ public class CvAnalysisService {
     // should hold a PostgreSQL transaction.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public CvAnalysisDocument analyze(
-            UUID cvId,
+            String cvId,
             HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(cvId, "cvId is required");
@@ -102,7 +102,7 @@ public class CvAnalysisService {
                         );
                     }
 
-                    var goals = goalsRepository.findById(cvId)
+                    var goals = goalsRepository.findById(upload.getId())
                             .orElseThrow(() -> new CvUploadException(
                                     HttpStatus.CONFLICT,
                                     "CV_GOALS_REQUIRED",
@@ -193,11 +193,11 @@ public class CvAnalysisService {
     }
 
     private CvAnalysisDocument findSavedAnalysis(
-            UUID cvId,
+            String cvId,
             UUID guestId
     ) {
         return analysisRepository.findByCvIdAndGuestId(
-                cvId.toString(),
+                cvId,
                 guestId.toString()
         ).orElseThrow(() -> new CvUploadException(
                 HttpStatus.INTERNAL_SERVER_ERROR,
@@ -207,7 +207,7 @@ public class CvAnalysisService {
     }
 
     private void recordOutcome(
-            UUID cvId,
+            String cvId,
             UUID guestId,
             String failureCode
     ) {

@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 
 const require = createRequire(import.meta.url);
 const { createInterviewApi, InterviewApiError } = require(resolve(process.env.INTERVIEW_API_COMPILED));
-const id = "b13e50d9-721a-4c04-bde9-37a0c468ab11";
-const otherId = "c64c12b5-8395-4ad6-8131-40aa85f14901";
+const id = "b13e50d9721a4c04bde937a0";
+const otherId = "c64c12b583954ad6813140aa";
 const url = `/api/v1/jds/${id}`;
 const dto = { jdId: id, jobTitle: null, companyName: null, seniorityLevel: "Senior", yearsOfExperience: "5-8 years", workLocation: null, workMode: null, suggestedSkills: ["Java", "Spring Boot"], alsoConsider: [] };
 const text = { jobDescriptionText: "Develop Java services." };
@@ -130,3 +130,8 @@ test("JD authentication failure prevents upload",async()=>{const api=createInter
 test("pre-aborted JD request does not obtain credentials",async()=>{const controller=new AbortController();controller.abort();await assert.rejects(never().parseJdText(text,controller.signal),{name:"AbortError"});});
 test("cancellation during token acquisition prevents JD PATCH",async()=>{const controller=new AbortController();const api=createInterviewApi(async()=>{controller.abort();return "token";},"",async()=>assert.fail("unexpected fetch"));await assert.rejects(api.updateJd(id,{companyName:"Example"},controller.signal),{name:"AbortError"});});
 test("cancellation during response parsing prevents returning stale JD",async()=>{const controller=new AbortController();const api=createInterviewApi(async()=>"token","",async()=>({ok:true,status:200,json:async()=>{controller.abort();return dto;}}));await assert.rejects(api.getJd(id,controller.signal),{name:"AbortError"});});
+
+for (const badId of ['12345678-1234-4321-8765-123456789abc',id.toUpperCase(),id+'\n']) {
+    test(`reject noncanonical JD ID ${JSON.stringify(badId)}`,()=>assert.throws(()=>never().getJd(badId),invalid('INVALID_REQUEST')));
+    test(`reject noncanonical JD response ${JSON.stringify(badId)}`,async()=>await assert.rejects(responseApi({...dto,jdId:badId}).parseJdText(text),invalid('INVALID_RESPONSE')));
+}

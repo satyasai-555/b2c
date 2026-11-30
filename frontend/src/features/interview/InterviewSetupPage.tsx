@@ -18,7 +18,8 @@ import type {
   JdParsingInput,
 } from "./types/interviewSetup";
 import { InterviewApiError, interviewApiClient } from "../../services/interviewApiClient.ts";
-import { buildSetupRequest, configuredSessionId, isUuid, normalizeRoleContext, normalizeSkills } from "./setupRequest";
+import { isObjectId } from "../../lib/identifiers";
+import { buildSetupRequest, configuredSessionId, normalizeRoleContext, normalizeSkills } from "./setupRequest";
 import type { InterviewCandidateContext } from "./setupRequest";
 import type { ParsedJdResponse, JdEditableField } from "./types/interviewJd";
 import { mapJdContext, buildJdPatch, confirmJdPatch, canEditJdField } from "./jdContext";
@@ -443,7 +444,7 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
                   onStart={handleStart}
               />
 
-              {!isUuid(candidateContext?.cvId) && (
+              {!isObjectId(candidateContext?.cvId) && (
                   <p role="status" className="rounded-xl border border-slate-200 p-4 text-sm text-slate-600">
                     Your candidate CV is not available yet. Interview creation requires an associated CV.
                   </p>

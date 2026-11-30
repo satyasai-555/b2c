@@ -5,11 +5,11 @@ import { resolve } from "node:path";
 
 const require = createRequire(import.meta.url);
 const { createInterviewApi, InterviewApiError } = require(resolve(process.env.INTERVIEW_API_COMPILED));
-const id = "b13e50d9-721a-4c04-bde9-37a0c468ab11";
+const id = "b13e50d9721a4c04bde937a0";
 const base = `/api/v1/interview/${id}`;
 const role = { targetRole: "Java Developer", minExperience: 3, maxExperience: 5 };
 const setup = { ...role, cvId: id, jdId: null, interviewType: "ROLE_BASED", selectedSkills: ["Java"] };
-const answer = { questionId: id, answerText: "Example answer", answerToken: id };
+const answer = { questionId: id, answerText: "Example answer", answerToken: "42345678-1234-4321-8765-123456789abc" };
 const upload = { contentType: "audio/webm" };
 const complete = { sizeBytes: 1024, etag: '"example"' };
 const routes = [
@@ -102,3 +102,13 @@ test("explicit answer replay preserves null answer and token", async () => {
     });
     await api.submitAnswer(id, replay);
 });
+
+const oldUuid = '12345678-1234-4321-8765-123456789abc';
+const never = () => createInterviewApi(async () => assert.fail('unexpected token'), '', async () => assert.fail('unexpected fetch'));
+for (const invalidId of [oldUuid, id.toUpperCase(), id+'\n', id+'0', id.slice(1), 'g'+id.slice(1), null, 123]) {
+    test(`reject noncanonical session ID ${JSON.stringify(invalidId)}`, () => assert.throws(() => never().getSession(invalidId), e => e.code === 'INVALID_REQUEST'));
+}
+test('reject legacy CV UUID in setup request', () => assert.throws(() => never().createSession({...setup,cvId:oldUuid}), e => e.code === 'INVALID_REQUEST'));
+test('reject legacy JD UUID in setup request', () => assert.throws(() => never().createSession({...setup,interviewType:'JD_BASED',jdId:oldUuid}), e => e.code === 'INVALID_REQUEST'));
+test('reject UUID question ID before submitting answer', () => assert.throws(() => never().submitAnswer(id,{...answer,questionId:oldUuid}), e => e.code === 'INVALID_REQUEST'));
+test('reject ObjectId as answer token', () => assert.throws(() => never().submitAnswer(id,{...answer,answerToken:id}), e => e.code === 'INVALID_REQUEST'));

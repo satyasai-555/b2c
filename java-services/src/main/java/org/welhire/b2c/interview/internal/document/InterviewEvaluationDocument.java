@@ -5,17 +5,16 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 @Document(collection = "interview_evaluations")
 public record InterviewEvaluationDocument(
 
         @Id
-        UUID interviewEvaluationId,
+        String interviewEvaluationId,
 
-        UUID interviewSessionId,
+        String interviewSessionId,
 
-        UUID candidateId,
+        String candidateId,
 
         InterviewPerformance interviewPerformance,
 
@@ -111,7 +110,7 @@ public record InterviewEvaluationDocument(
 
     public record QuestionReview(
 
-            UUID questionId,
+            String questionId,
 
             Integer score,
 

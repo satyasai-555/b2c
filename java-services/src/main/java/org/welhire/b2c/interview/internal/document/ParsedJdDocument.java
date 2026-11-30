@@ -9,7 +9,6 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -18,10 +17,10 @@ import java.util.UUID;
 public class ParsedJdDocument {
 
     @Id
-    private UUID jdId;
+    private String jdId;
 
     // Internal candidate ownership
-    private UUID candidateId;
+    private String candidateId;
 
     // JD submission type
     private SourceType sourceType;

@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.mapper;
 
+import org.bson.types.ObjectId;
 import org.mapstruct.*;
 import org.welhire.b2c.interview.QuestionCategory;
 import org.welhire.b2c.interview.internal.ai.dto.QuestionGenerationResponse;
@@ -11,7 +12,6 @@ import org.welhire.b2c.interview.internal.web.dto.InterviewQuestionResponseDto;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Mapper(
         componentModel = MappingConstants.ComponentModel.SPRING,
@@ -30,7 +30,7 @@ public interface InterviewQuestionsMapper {
     )
     InterviewQuestionsDocument.Question toQuestion(
             QuestionGenerationResponse.Question source,
-            UUID questionId,
+            String questionId,
             int sequenceNumber,
             QuestionCategory category
     );
@@ -155,7 +155,7 @@ public interface InterviewQuestionsMapper {
             target.add(
                     toQuestion(
                             question,
-                            UUID.randomUUID(),
+                            new ObjectId().toHexString(),
                             target.size() + 1,
                             category
                     )

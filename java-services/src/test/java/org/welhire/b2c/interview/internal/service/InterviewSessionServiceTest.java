@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
+import org.bson.types.ObjectId;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -27,7 +28,6 @@ import org.welhire.b2c.interview.internal.web.dto.InterviewSessionResponseDto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,15 +36,15 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class InterviewSessionServiceTest {
 
-    private static final UUID CANDIDATE_ID = UUID.randomUUID();
+    private static final String CANDIDATE_ID = new ObjectId().toHexString();
 
-    private static final UUID OTHER_CANDIDATE_ID = UUID.randomUUID();
+    private static final String OTHER_CANDIDATE_ID = new ObjectId().toHexString();
 
-    private static final UUID CV_ID = UUID.randomUUID();
+    private static final String CV_ID = "0123456789abcdef01234567";
 
-    private static final UUID JD_ID = UUID.randomUUID();
+    private static final String JD_ID = new ObjectId().toHexString();
 
-    private static final UUID INTERVIEW_SESSION_ID = UUID.randomUUID();
+    private static final String INTERVIEW_SESSION_ID = new ObjectId().toHexString();
 
     private static ValidatorFactory validatorFactory;
 

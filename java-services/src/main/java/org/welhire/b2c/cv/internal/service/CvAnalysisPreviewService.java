@@ -24,7 +24,7 @@ public class CvAnalysisPreviewService {
     private final CvAnalysisPreviewMapper previewMapper;
 
     public CvAnalysisPreviewResponse analyze(
-            UUID cvId,
+            String cvId,
             HttpServletRequest request
     ) {
         // Analysis service verifies ownership and handles duplicate requests.
@@ -35,13 +35,13 @@ public class CvAnalysisPreviewService {
     }
 
     public CvAnalysisPreviewResponse getPreview(
-            UUID cvId,
+            String cvId,
             HttpServletRequest request
     ) {
         UUID guestId = guestAccess.requireActiveGuest(request);
 
         var upload = uploadRepository
-                .findByIdAndGuestId(cvId, guestId)
+                .findByCvIdAndGuestId(cvId, guestId)
                 .orElseThrow(() -> new CvUploadException(
                         HttpStatus.NOT_FOUND,
                         "CV_UPLOAD_NOT_FOUND",
@@ -74,7 +74,7 @@ public class CvAnalysisPreviewService {
 
         var document = analysisRepository
                 .findByCvIdAndGuestId(
-                        cvId.toString(),
+                        cvId,
                         guestId.toString()
                 )
                 .orElseThrow(() -> new CvUploadException(

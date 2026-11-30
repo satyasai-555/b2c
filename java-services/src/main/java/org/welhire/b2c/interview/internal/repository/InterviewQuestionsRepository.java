@@ -4,19 +4,18 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.welhire.b2c.interview.internal.document.InterviewQuestionsDocument;
 
 import java.util.Optional;
-import java.util.UUID;
 
 public interface InterviewQuestionsRepository
-        extends MongoRepository<InterviewQuestionsDocument, UUID> {
+        extends MongoRepository<InterviewQuestionsDocument, String> {
 
     Optional<InterviewQuestionsDocument>
     findByInterviewSessionIdAndCandidateId(
-            UUID interviewSessionId,
-            UUID candidateId
+            String interviewSessionId,
+            String candidateId
     );
 
     boolean existsByInterviewSessionIdAndCandidateId(
-            UUID interviewSessionId,
-            UUID candidateId
+            String interviewSessionId,
+            String candidateId
     );
 }

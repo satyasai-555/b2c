@@ -7,7 +7,6 @@ import org.welhire.b2c.cv.internal.ai.dto.CvAnalysisResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 @Component
 public class CvAnalysisResponseValidator {
@@ -15,7 +14,7 @@ public class CvAnalysisResponseValidator {
     private static final BigDecimal MAX_SCORE = BigDecimal.valueOf(100);
 
     public void validate(
-            UUID expectedCvId,
+            String expectedCvId,
             CvAnalysisResponse response
     ) {
         Objects.requireNonNull(expectedCvId, "expectedCvId is required");
@@ -76,7 +75,7 @@ public class CvAnalysisResponseValidator {
     }
 
     private void validateCategory(
-            UUID cvId,
+            String cvId,
             CvAnalysisResponse.SkillCategory category,
             String field
     ) {
@@ -93,7 +92,7 @@ public class CvAnalysisResponseValidator {
     }
 
     private void requireScore(
-            UUID cvId,
+            String cvId,
             BigDecimal value,
             String field
     ) {
@@ -108,7 +107,7 @@ public class CvAnalysisResponseValidator {
     }
 
     private void requireList(
-            UUID cvId,
+            String cvId,
             List<?> values,
             String field
     ) {
@@ -120,7 +119,7 @@ public class CvAnalysisResponseValidator {
         }
     }
 
-    private CvAnalysisException invalid(UUID cvId, String message) {
+    private CvAnalysisException invalid(String cvId, String message) {
         return new CvAnalysisException(
                 cvId,
                 CvAnalysisException.Code.INVALID_RESPONSE,

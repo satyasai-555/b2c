@@ -82,8 +82,8 @@ public class InterviewQuestionService {
     }
 
     public InterviewProgressResponseDto getCurrentQuestion(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return execute(
@@ -102,8 +102,8 @@ public class InterviewQuestionService {
     }
 
     public InterviewProgressResponseDto submitAnswer(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             InterviewAnswerRequestDto request
     ) {
 
@@ -191,8 +191,8 @@ public class InterviewQuestionService {
     }
 
     private PreparedDecision prepareDecision(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             InterviewAnswerRequestDto request
     ) {
 
@@ -214,7 +214,7 @@ public class InterviewQuestionService {
             );
         }
 
-        UUID activeQuestionId =
+        String activeQuestionId =
                 state.document().getCurrentQuestionId();
 
         Turn activeTurn = currentTurn(state);
@@ -349,8 +349,8 @@ public class InterviewQuestionService {
     }
 
     private InterviewProgressResponseDto applyDecision(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             PreparedDecision prepared,
             NextQuestionResponse response
     ) {
@@ -361,7 +361,7 @@ public class InterviewQuestionService {
                         interviewSessionId
                 );
 
-        UUID questionId =
+        String questionId =
                 prepared.request().questionId();
 
         if (!questionId.equals(
@@ -433,7 +433,7 @@ public class InterviewQuestionService {
 
     private void applyFollowUp(
             InterviewAnswerDocument answer,
-            UUID questionId,
+            String questionId,
             NextQuestionResponse response
     ) {
 
@@ -475,7 +475,7 @@ public class InterviewQuestionService {
             throw invalidAiResponse();
         }
 
-        UUID nextQuestionId =
+        String nextQuestionId =
                 response.questionId();
 
         if (nextQuestionId == null) {
@@ -532,8 +532,8 @@ public class InterviewQuestionService {
     }
 
     private State loadState(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         InterviewSession session =
@@ -558,7 +558,7 @@ public class InterviewQuestionService {
                 document
         );
 
-        Map<UUID, InterviewQuestionsDocument.Question>
+        Map<String, InterviewQuestionsDocument.Question>
                 questions = new HashMap<>();
 
         Set<Integer> sequences = new HashSet<>();
@@ -567,6 +567,7 @@ public class InterviewQuestionService {
 
             if (question == null
                     || question.getQuestionId() == null
+                    || !question.getQuestionId().matches("[0-9a-f]{24}")
                     || question.getSequenceNumber() == null
                     || question.getSequenceNumber() < 1
                     || question.getSequenceNumber()
@@ -599,7 +600,7 @@ public class InterviewQuestionService {
             );
         }
 
-        Map<UUID, InterviewAnswerDocument> answers =
+        Map<String, InterviewAnswerDocument> answers =
                 new HashMap<>();
 
         var storedAnswers =
@@ -685,12 +686,13 @@ public class InterviewQuestionService {
     private void validateStoredAnswer(
             InterviewSession session,
             InterviewQuestionsDocument document,
-            Map<UUID, InterviewQuestionsDocument.Question> questions,
+            Map<String, InterviewQuestionsDocument.Question> questions,
             InterviewAnswerDocument answer
     ) {
 
         if (answer == null
                 || answer.getQuestionId() == null
+                || !answer.getQuestionId().matches("[0-9a-f]{24}")
                 || !session.interviewSessionId().equals(
                 answer.getInterviewSessionId()
         )
@@ -766,7 +768,7 @@ public class InterviewQuestionService {
 
     private Turn currentTurn(State state) {
 
-        UUID currentQuestionId =
+        String currentQuestionId =
                 state.document().getCurrentQuestionId();
 
         if (currentQuestionId == null) {
@@ -887,7 +889,7 @@ public class InterviewQuestionService {
             State state
     ) {
 
-        UUID currentQuestionId =
+        String currentQuestionId =
                 state.document().getCurrentQuestionId();
 
         int answeredQuestions =
@@ -967,8 +969,8 @@ public class InterviewQuestionService {
     }
 
     private void releaseFailedDecision(
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             PreparedDecision prepared
     ) {
 
@@ -1036,8 +1038,8 @@ public class InterviewQuestionService {
     }
 
     private InterviewSession requireSession(
-            UUID candidateId,
-            UUID interviewSessionId
+            String candidateId,
+            String interviewSessionId
     ) {
 
         return interviewSessionRepository
@@ -1138,8 +1140,8 @@ public class InterviewQuestionService {
 
     private <T> T execute(
             String operation,
-            UUID candidateId,
-            UUID interviewSessionId,
+            String candidateId,
+            String interviewSessionId,
             Supplier<T> action
     ) {
 
@@ -1155,14 +1157,14 @@ public class InterviewQuestionService {
 
         try {
 
-            if (candidateId == null) {
+            if (candidateId == null || !candidateId.matches("[0-9a-f]{24}")) {
 
                 throw new AccessDeniedException(
                         "Candidate identity is required"
                 );
             }
 
-            if (interviewSessionId == null) {
+            if (interviewSessionId == null || !interviewSessionId.matches("[0-9a-f]{24}")) {
 
                 throw invalidRequest(
                         "Interview session ID is required"
@@ -1329,10 +1331,10 @@ public class InterviewQuestionService {
 
             InterviewQuestionsDocument document,
 
-            Map<UUID, InterviewQuestionsDocument.Question>
+            Map<String, InterviewQuestionsDocument.Question>
             questions,
 
-            Map<UUID, InterviewAnswerDocument>
+            Map<String, InterviewAnswerDocument>
             answers
     ) {
     }

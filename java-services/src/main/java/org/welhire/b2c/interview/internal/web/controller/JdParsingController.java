@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.web.controller;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +20,6 @@ import org.welhire.b2c.interview.internal.web.dto.ParsedJdResponseDto;
 import org.welhire.b2c.interview.internal.web.dto.UpdateJdRequestDto;
 import org.welhire.b2c.shared.security.CandidateAccess;
 
-import java.util.UUID;
 
 // Import CandidateAccess from its existing package.
 
@@ -46,7 +46,7 @@ public class JdParsingController {
 
         log.debug("Received text-based JD parsing request");
 
-        UUID candidateId = candidateAccess.requireCandidateId();
+        String candidateId = candidateAccess.requireCandidateId();
 
         log.info(
                 "Text-based JD parsing request accepted. candidateId={}",
@@ -69,7 +69,7 @@ public class JdParsingController {
 
         log.debug("Received file-based JD parsing request");
 
-        UUID candidateId = candidateAccess.requireCandidateId();
+        String candidateId = candidateAccess.requireCandidateId();
 
         log.info(
                 "File-based JD parsing request accepted. candidateId={}",
@@ -84,7 +84,7 @@ public class JdParsingController {
 
     @GetMapping("/{jdId}")
     public ParsedJdResponseDto getJd(
-            @PathVariable("jdId") UUID jdId
+            @PathVariable("jdId") @Pattern(regexp = "[0-9a-f]{24}") String jdId
     ) {
 
         log.debug(
@@ -92,7 +92,7 @@ public class JdParsingController {
                 jdId
         );
 
-        UUID candidateId = candidateAccess.requireCandidateId();
+        String candidateId = candidateAccess.requireCandidateId();
 
         log.info(
                 "JD retrieval request accepted. " +
@@ -112,7 +112,7 @@ public class JdParsingController {
             consumes = MediaType.APPLICATION_JSON_VALUE
     )
     public ParsedJdResponseDto updateJd(
-            @PathVariable("jdId") UUID jdId,
+            @PathVariable("jdId") @Pattern(regexp = "[0-9a-f]{24}") String jdId,
             @Valid @RequestBody UpdateJdRequestDto request
     ) {
 
@@ -121,7 +121,7 @@ public class JdParsingController {
                 jdId
         );
 
-        UUID candidateId = candidateAccess.requireCandidateId();
+        String candidateId = candidateAccess.requireCandidateId();
 
         log.info(
                 "JD details update request accepted. " +

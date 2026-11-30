@@ -11,7 +11,6 @@ import org.welhire.b2c.cv.internal.ai.validation.CvAnalysisResponseValidator;
 
 import java.net.URI;
 import java.util.Objects;
-import java.util.UUID;
 
 @Slf4j
 public class CvAnalysisClient {
@@ -39,7 +38,7 @@ public class CvAnalysisClient {
     public CvAnalysisResponse analyze(CvAnalysisRequest request) {
         Objects.requireNonNull(request, "request is required");
 
-        UUID cvId = Objects.requireNonNull(
+        String cvId = Objects.requireNonNull(
                 request.cvId(),
                 "cvId is required"
         );
@@ -86,7 +85,7 @@ public class CvAnalysisClient {
 
 
     private CvAnalysisException failure(
-            UUID cvId,
+            String cvId,
             CvAnalysisException.Code code,
             String message,
             Integer downstreamStatus,
