@@ -1,4 +1,14 @@
 spring:
+  # The Java service runs in Docker, so localhost would point back to this
+  # container. Keep the local Mongo target explicit for CV completion and
+  # analysis persistence.
+  data:
+    mongodb:
+      uri: ${B2C_MONGODB_URI:mongodb://host.docker.internal:27018/welhire_b2cc}
+  # Spring Boot 4's Mongo auto-configuration reads this namespace.
+  mongodb:
+    uri: ${B2C_MONGODB_URI:mongodb://host.docker.internal:27018/welhire_b2cc}
+
   datasource:
     driver-class-name: org.postgresql.Driver
 
@@ -15,18 +25,9 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URL:http://localhost:8081/realms/welhire}
+          issuer-uri: ${KEYCLOAK_ISSUER_URL:http://localhost:9095/realms/welhire}
           audiences:
             - ${KEYCLOAK_API_AUDIENCE:welhire-b2c-java}
-
-    security:
-      oauth2:
-        resourceserver:
-          jwt:
-            issuer-uri: ${KEYCLOAK_ISSUER_URL:http://localhost:8081/realms/welhire}
-            jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/welhire/protocol/openid-connect/certs}
-            audiences:
-              - ${KEYCLOAK_API_AUDIENCE:welhire-b2c-java}
 
 app:
   session:
@@ -35,7 +36,7 @@ app:
   storage:
     azure:
       connection-string: ${B2C_AZURE_STORAGE_CONNECTION_STRING}
-      allowed-origin: "http://localhost:5173"
+      allowed-origin: "*"
 
 
 integrations:

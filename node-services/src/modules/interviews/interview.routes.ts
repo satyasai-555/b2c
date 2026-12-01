@@ -1,0 +1,3 @@
+import { Router } from "express";
+import { interviewController } from "./interview.controller.js";
+export const interviewRoutes = () => { const router = Router(); const c = interviewController(); const wrap = (fn: (req: any, res: any) => Promise<unknown>) => (req: any, res: any, next: any) => Promise.resolve(fn(req, res)).catch(next); router.post("/api/v1/candidates/me/interviews", wrap(c.create)); router.post("/api/v1/candidates/me/interviews/:interviewId/upload-url", wrap(c.uploadUrl)); router.post("/api/v1/candidates/me/interviews/:interviewId/upload-complete", wrap(c.complete)); router.get("/api/v1/candidates/me/interviews/:interviewId", wrap(c.get)); return router; };

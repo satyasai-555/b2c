@@ -33,8 +33,6 @@ export type InterviewRecord = {
   completedAt: string | null;
 };
 
-export type OtpRequest = { id: string; email: string; guestSessionId: string; code: string; expiresAt: number; attempts: number };
-export type AuthSession = { token: string; candidateId: string; expiresAt: number };
 
 export type RequestOtpPayload = { email: string; guestSessionId: string };
 export type VerifyOtpPayload = { requestId: string; email: string; code: string };

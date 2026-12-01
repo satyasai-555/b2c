@@ -46,11 +46,11 @@ public class CvGoalsService {
                         "CV upload was not found."
                 ));
 
-        if (upload.getAnalysisStatus() != CvAnalysisStatus.NOT_STARTED) {
+        if (upload.getAnalysisStatus() == CvAnalysisStatus.PROCESSING) {
             throw new CvUploadException(
                     HttpStatus.CONFLICT,
-                    "CV_GOALS_LOCKED",
-                    "Goals cannot be changed after CV analysis has started."
+                    "CV_ANALYSIS_IN_PROGRESS",
+                    "Goals cannot be changed while CV analysis is in progress."
             );
         }
 
@@ -72,6 +72,8 @@ public class CvGoalsService {
                     "The saved parsing result is unavailable."
             );
         }
+
+        upload.resetAnalysis();
 
         var goals = goalsRepository.findById(upload.getId())
                 .orElseGet(() -> CvGoals.create(upload.getId()));

@@ -4,7 +4,7 @@ export const keycloakEnabled =
     import.meta.env.VITE_KEYCLOAK_ENABLED !== "false";
 
 export const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:8080",
+  url: import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:9095",
   realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "welhire",
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "welhire-web",
 });
@@ -41,5 +41,5 @@ export async function getValidAccessToken(): Promise<string> {
 
   return keycloak.token;
 }
-export async function login() { await initKeycloak(); return keycloak.login(); }
+export async function login(loginHint?: string) { await initKeycloak(); return keycloak.login(loginHint ? { loginHint } : undefined); }
 export async function logout() { await keycloak.logout({ redirectUri: window.location.origin }); }

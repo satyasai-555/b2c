@@ -281,6 +281,17 @@ public class CvUpload {
         analysisFailureCode = null;
     }
 
+    /** Allow the same uploaded CV to be re-scored when the user changes goals. */
+    public void resetAnalysis() {
+        if (analysisStatus == CvAnalysisStatus.PROCESSING) {
+            throw new IllegalStateException("Analysis is currently in progress.");
+        }
+        analysisStatus = CvAnalysisStatus.NOT_STARTED;
+        analysisStartedAt = null;
+        analysisCompletedAt = null;
+        analysisFailureCode = null;
+    }
+
     public void markAnalysisSucceeded(Instant now) {
         requireAnalysisInProgress(now);
 

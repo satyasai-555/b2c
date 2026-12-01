@@ -1,6 +1,7 @@
 import { useState } from "react";
 import OtpInput from "../signin/OtpInput";
 import { candidateApi, type AuthResult } from "../../../services/candidateApi";
+import { login } from "../../../services/keycloak";
 
 function VerifiedDocument() {
   return (
@@ -58,7 +59,8 @@ export default function UnlockModal({
   const [requestId, setRequestId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const ready = email.trim().length > 4 && consent;
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const ready = validEmail && consent;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/40 p-4">
       <section className="unlock-modal relative w-full max-w-[760px] rounded-[1.5rem] bg-white p-4 shadow-2xl sm:p-5">
@@ -83,7 +85,7 @@ export default function UnlockModal({
             </h1>
             <p className="mt-3 text-base leading-7 text-slate-600">
               {step === "email" ? (
-                "We'll email you a 6-digit code. No password needed."
+                "Continue to Keycloak to sign in securely with your account and email verification code."
               ) : (
                 <>
                   We sent a 6-digit verification code to{" "}
@@ -132,18 +134,17 @@ export default function UnlockModal({
                       const guestSessionId = window.localStorage.getItem("welhire-guest-session-id") || crypto.randomUUID();
                       window.localStorage.setItem("welhire-guest-session-id", guestSessionId);
                       await candidateApi.createGuest(guestSessionId);
-                      const result = await candidateApi.requestOtp(email.trim(), guestSessionId);
-                      setRequestId(result.requestId); setStep("otp");
+                      await login(email.trim());
                     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to start login"); }
                     finally { setLoading(false); }
                   }}
                   className="mt-4 w-full rounded-xl bg-[#5754bd] px-4 py-3.5 font-bold text-white disabled:bg-[#aaaade]"
                 >
-                  {loading ? "Sending…" : "Send code"} <span className="float-right">→</span>
+                  {loading ? "Opening secure login…" : "Continue to login"} <span className="float-right">→</span>
                 </button>
                 <p className="mt-3 text-center text-sm text-slate-500">
                   {ready
-                    ? "A verification code will be sent to your email."
+                    ? "You will complete authentication on Keycloak."
                     : "Enter your email and accept consent to continue."}
                 </p>
                 {error && <p className="mt-2 text-center text-sm text-red-600">{error}</p>}
@@ -159,7 +160,7 @@ export default function UnlockModal({
                   <b className="inline-block max-w-[220px] truncate align-bottom" title={email}>{email}</b>.{" "}
                   <button
                     type="button"
-                    onClick={() => setStep("email")}
+                    onClick={() => { setOtp(""); setRequestId(""); setError(""); setStep("email"); }}
                     className="font-semibold text-[#5054ba]"
                   >
                     Change email

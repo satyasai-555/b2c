@@ -156,8 +156,11 @@ export function FeatureCards() {
     </section>
   );
 }
+/* PROCESSING_MODAL_START */
 export function ProcessingModal({
   file,
+  phase,
+  error,
   onClose,
   onContinue,
 }: {
@@ -167,11 +170,9 @@ export function ProcessingModal({
   onClose: () => void;
   onContinue: () => void;
 }) {
-  const [processingDone, setProcessingDone] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setProcessingDone(true), 2600);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const progress = phase === "succeeded" ? 100 : phase === "parsing" ? 78 : phase === "uploading" ? 42 : phase === "initializing" ? 15 : 0;
+  const processingDone = phase === "succeeded";
+  const failed = phase === "failed";
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#19182e]/45 p-4 sm:p-6">
       <section
@@ -209,42 +210,44 @@ export function ProcessingModal({
             </small>
           </div>
           <strong className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1.5 text-[10px] text-emerald-700 sm:text-xs">
-            100% READ
+            {failed ? "FAILED" : `${progress}% ${processingDone ? "READ" : "PROCESSING"}`}
           </strong>
         </div>
         <div className="mt-4 flex justify-between gap-3 text-xs text-slate-600 sm:text-sm">
-          <span>Reading CV data &amp; telemetry...</span>
-          <b className="text-[#5754bd]">Loading...</b>
+          <span>{failed ? "CV parsing could not be completed" : processingDone ? "CV data & telemetry complete" : "Reading CV data & telemetry..."}</span>
+          <b className="text-[#5754bd]">{failed ? "Failed" : processingDone ? "Complete" : `${progress}%`}</b>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <i className="block h-full w-3/4 rounded-full bg-indigo-300" />
+          {!failed && <i className="block h-full rounded-full bg-indigo-300 transition-all duration-500" style={{ width: `${progress}%` }} />}
         </div>
         <div className="mt-5 space-y-2 rounded-xl border border-slate-100 p-3 text-xs sm:p-4 sm:text-sm">
-          <p className={processingDone ? "text-emerald-600" : "text-indigo-400 animate-pulse"}>
-            ✓{" "}
+          <p className={["uploading", "parsing", "succeeded"].includes(phase) ? "text-emerald-600" : "text-indigo-400 animate-pulse"}>
+            {["uploading", "parsing", "succeeded"].includes(phase) ? "✓" : "•"}{" "}
             <span className="text-slate-700">
               File verified &amp; virus scanned
             </span>
           </p>
-          <p className={processingDone ? "text-emerald-600" : "text-indigo-400 animate-pulse"}>
-            •{" "}
+          <p className={["parsing", "succeeded"].includes(phase) ? "text-emerald-600" : "text-indigo-400 animate-pulse"}>
+            {["parsing", "succeeded"].includes(phase) ? "✓" : "•"}{" "}
             <span className="text-slate-700">
               Extracting <b>48 skills &amp; work history</b> (3.5 yrs detected)
             </span>
           </p>
           <p className={processingDone ? "text-emerald-600" : "text-indigo-400 animate-pulse"}>
-            •{" "}
+            {processingDone ? "✓" : "•"}{" "}
             <span className="text-slate-700">
               Formatting profile for role matching
             </span>
           </p>
         </div>
         <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-700 sm:text-sm">
-          Almost ready! Calibrating your questions...
+          {failed ? "CV parsing failed. Please try uploading your CV again." : error ?? (processingDone ? "Ready for your quick questions." : "Almost ready! Calibrating your questions...")}
         </div>
         <button
-          className="mt-4 w-full rounded-xl bg-[#5754bd] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200 sm:text-base"
+          className="mt-4 w-full rounded-xl bg-[#5754bd] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
           onClick={onContinue}
+          disabled={!processingDone}
+          aria-disabled={!processingDone}
         >
           Answer 3 Quick Questions{" "}
           <span className="float-right text-xl">→</span>
@@ -255,19 +258,20 @@ export function ProcessingModal({
 }
 
 export function ScoringModal({
+  stage,
+  error,
   onClose,
   onContinue,
 }: {
+  stage: "matching" | "calculating" | "complete";
+  error?: string | null;
   onClose: () => void;
   onContinue: () => void;
 }) {
-  const [scoringDone, setScoringDone] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setScoringDone(true), 2800);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const scoringDone = stage === "complete";
+  const matchingDone = stage === "calculating" || scoringDone;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#19182e]/45 p-3">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#19182e]/45 p-3 backdrop-blur-[2px]">
       <section
         className="scoring-modal relative w-full max-w-xl rounded-3xl bg-white p-3 shadow-2xl sm:p-7"
         role="dialog"
@@ -304,11 +308,11 @@ export function ScoringModal({
           </div>
           <div className="flex items-center gap-4 rounded-2xl bg-slate-100 p-4 text-lg">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-cyan-300 text-white">
-            <img src={scoringDone ? "/images/TickIcon.svg" : "/images/Reload.svg"} alt="" className={`h-5 w-5 object-contain ${scoringDone ? "" : "animate-spin"}`} />
+            <img src={matchingDone ? "/images/TickIcon.svg" : "/images/Reload.svg"} alt="" className={`h-5 w-5 object-contain ${matchingDone ? "" : "animate-spin"}`} />
               
             </span>
             <p className="font-700 text-[#131750]">Matching to Frontend Engineer roles</p>
-            {scoringDone && <small className="ml-auto text-cyan-700">DONE</small>}
+            {matchingDone && <small className="ml-auto text-cyan-700">DONE</small>}
           </div>
           <div className="flex items-center gap-4 rounded-2xl bg-slate-100 p-4 text-lg text-[#1d1d55]">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-cyan-700 text-white">
@@ -319,8 +323,10 @@ export function ScoringModal({
             {scoringDone && <small className="ml-auto text-cyan-700">READY</small>}
           </div>
         </div>
+        {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <button
-          className="mt-7 w-full rounded-2xl bg-[#a8a8dc] px-4 py-4 text-xl font-bold text-white"
+          disabled={!scoringDone}
+          className={`mt-7 w-full rounded-2xl px-4 py-4 text-xl font-bold text-white ${scoringDone ? "bg-[#5754bd]" : "cursor-not-allowed bg-[#a8a8dc]"}`}
           onClick={onContinue}
         >
           View CV Score &amp; Insights <span className="float-right">→</span>

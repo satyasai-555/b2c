@@ -2,35 +2,56 @@ services:
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      # LOCAL ONLY: Keycloak uses mailhog:1025 for OTP email delivery.
+      # 1025 is already occupied on this machine. MailHog still listens on
+      # 1025 inside Docker; use 1026 from the host.
+      - "1026:1025"
+      # 8025 is already occupied on this machine. Use 8026 for the UI.
+      - "8026:8025"
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    build:
+      context: .
+      dockerfile: infra/keycloak/Dockerfile
     command: start-dev --http-port=8080 --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: change-me-local-only
-      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME: http://localhost:9095
     ports:
-      - "8081:8080"
+      - "9095:8080"
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
     depends_on:
       - mailhog
+    # UAT SMTP is intentionally not enabled in this local compose file.
+    # Configure it in the welhire realm only when deploying UAT:
+    # SMTP host: smtp-mail.outlook.com
+    # SMTP port: 587
+    # STARTTLS: enabled (SMTP secure/SSL remains false)
+    # SMTP username: the authorized UAT mailbox
+    # SMTP password: inject from a deployment secret; never commit it
 
   api:
     build: ./node-services
     environment:
       PORT: 9002
       FRONTEND_ORIGIN: http://localhost:5173
-      KEYCLOAK_ISSUER_URL: http://localhost:8081/realms/welhire
-      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/welhire/protocol/openid-connect/certs
+      JAVA_SERVICE_URL: http://host.docker.internal:9001
+      KEYCLOAK_ISSUER_URL: http://localhost:9095/realms/welhire
+      KEYCLOAK_JWKS_URL: http://host.docker.internal:9095/realms/welhire/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: welhire-api
-      SMTP_HOST: mailhog
-      SMTP_PORT: 1025
-      SMTP_FROM: no-reply@welhire.local
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL:-http://host.docker.internal:10003}
+      NOTIFICATION_EMAIL_PATH: ${NOTIFICATION_EMAIL_PATH:-/api/v1/notifications/email}
+      NOTIFICATION_TIMEOUT_MS: ${NOTIFICATION_TIMEOUT_MS:-10000}
+      # These belong to the optional notification service, not local Keycloak OTP.
+      # Keep MailHog as the active local SMTP server until UAT is enabled.
+      SMTP_HOST: ${SMTP_HOST:-smtp-mail.outlook.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-noreply@welhire.ai}
+      SMTP_FROM: ${SMTP_FROM:-Notification Service <noreply@welhire.ai>}
     ports:
-      - "9003:9002"
-    depends_on:
-      - keycloak
+      - "9002:9002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

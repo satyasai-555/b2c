@@ -9,6 +9,7 @@ export default [
     route("interview/evaluation", "routes/interview-evaluation.tsx"),
     route("cv-analysis", "routes/cv-analysis.tsx"),
     route("cv-analysis/questions", "routes/cv-questions.tsx"),
+    route("cv-analysis/report", "routes/cv-report.tsx"),
     route("refer", "routes/refer.tsx")
     ,route("profile", "routes/profile.tsx")
 ] satisfies RouteConfig;

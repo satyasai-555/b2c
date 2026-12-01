@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import Header from "../landing/LandingComponents/Header";
 import Footer from "../landing/LandingComponents/Footer";
 import CvScoreView from "./CvScoreView";
+import { ScoringModal } from "./CvComponents";
 import { useCvAnalysis } from "./CvAnalysisContext";
-import { experienceOptions as mockExperienceOptions, roleOptions } from "../../mocks/candidateFlowMockData";
-
-const experienceOptions = mockExperienceOptions;
+import { useKeycloak } from "../../components/auth/KeycloakProvider";
+const experienceOptions = ["0–1 yrs", "1–3 yrs", "3–5 yrs", "5–8 yrs", "8+ yrs"];
+const roleOptions = ["Frontend Engineer", "Backend Engineer", "Full Stack Engineer", "UI/UX Designer", "Product Manager"];
 /* const experienceOptions = [
   "0–1 yrs",
   "1–3 yrs",
@@ -25,25 +27,38 @@ export default function CvQuestions() {
     analysisBusy,
     analysisError,
   } = useCvAnalysis();
+  const auth = useKeycloak();
+  const navigate = useNavigate();
   const [role, setRole] = useState(answers.role);
   const [experience, setExperience] = useState(answers.experience);
   const [location, setLocation] = useState(answers.location);
   const [showScore, setShowScore] = useState(false);
+  const [showScoring, setShowScoring] = useState(false);
+  const [scoringStage, setScoringStage] = useState<"matching" | "calculating" | "complete">("matching");
+
+  useEffect(() => {
+    if (!auth.ready || !auth.authenticated || !previewExists(cvId, uploadPhase)) return;
+    if (window.localStorage.getItem("welhire-cv-report-after-login") !== "true") return;
+
+    window.localStorage.removeItem("welhire-cv-report-after-login");
+    navigate("/cv-analysis/report", { replace: true });
+  }, [auth.ready, auth.authenticated, cvId, uploadPhase, navigate]);
   if (showScore) return <CvScoreView />;
   const saveAnswers = async () => {
     if (analysisBusy) return;
 
+    setScoringStage("matching");
+    setShowScoring(true);
     const succeeded = await submitGoals({
       role,
       experience,
       location,
-    });
+    }, setScoringStage);
 
-    if (succeeded) {
-      setShowScore(true);
-    }
+    if (!succeeded) setShowScoring(false);
   };
   return (
+    <>
     <main className="min-h-screen bg-white text-[#1d1d55]">
       <Header onAction={() => {}} />
 
@@ -166,5 +181,21 @@ export default function CvQuestions() {
       </section>
       <Footer onAction={() => {}} />
     </main>
+    {showScoring && <ScoringModal stage={scoringStage} error={analysisError}
+      onClose={() => setShowScoring(false)}
+      onContinue={() => {
+        setShowScoring(false);
+        if (auth.ready && auth.authenticated) {
+          navigate("/cv-analysis/report");
+        } else {
+          setShowScore(true);
+        }
+      }}
+    />}
+    </>
   );
+}
+
+function previewExists(cvId: string | null, uploadPhase: string) {
+  return Boolean(cvId && uploadPhase === "succeeded");
 }

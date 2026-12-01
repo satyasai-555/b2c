@@ -3,7 +3,7 @@ const issuer = process.env.KEYCLOAK_ISSUER_URL;
 if (!issuer) console.warn("KEYCLOAK_ISSUER_URL is not configured");
 const jwksUrl = process.env.KEYCLOAK_JWKS_URL || (issuer ? `${issuer.replace(/\/$/, "")}/protocol/openid-connect/certs` : undefined);
 const jwks = jwksUrl ? createRemoteJWKSet(new URL(jwksUrl)) : null;
-const audience = process.env.KEYCLOAK_AUDIENCE || process.env.KEYCLOAK_CLIENT_ID;
+const audience = process.env.KEYCLOAK_AUDIENCE || "welhire-api";
 export type KeycloakUser = JWTPayload & { email: string; name?: string; preferred_username?: string };
 export const isCompactJwt = (header: string | undefined) => {
   if (!header?.startsWith("Bearer ")) return false;

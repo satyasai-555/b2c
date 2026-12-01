@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useEffect,
   type ReactNode,
 } from "react";
 
@@ -41,7 +42,7 @@ type CvAnalysisSession = CandidateFlowState & {
   preview: CvAnalysisPreviewResponse | null;
   analysisBusy: boolean;
   analysisError: string | null;
-  submitGoals: (answers: CvAnswers) => Promise<boolean>;
+    submitGoals: (answers: CvAnswers, onProgress?: (stage: "matching" | "calculating" | "complete") => void) => Promise<boolean>;
 };
 
 function createInitialState(): CandidateFlowState {
@@ -93,28 +94,39 @@ function experienceSelection(years: number | null): string {
 }
 
 const CvAnalysisContext = createContext<CvAnalysisSession | null>(null);
+const CV_FLOW_STORAGE_KEY = "welhire-cv-analysis-flow";
+
+function readPersistedFlow(): Partial<{ state: CandidateFlowState; cvId: string | null; uploadPhase: UploadPhase; preview: CvAnalysisPreviewResponse | null }> {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(window.localStorage.getItem(CV_FLOW_STORAGE_KEY) || "{}"); } catch { return {}; }
+}
 
 export function CvAnalysisProvider({
                                      children,
                                    }: {
   children: ReactNode;
 }) {
+  const persisted = readPersistedFlow();
   const [state, setState] =
-      useState<CandidateFlowState>(createInitialState);
+      useState<CandidateFlowState>(() => ({ ...createInitialState(), ...(persisted.state || {}) }));
 
-  const [cvId, setCvId] = useState<string | null>(null);
+  const [cvId, setCvId] = useState<string | null>(() => persisted.cvId || null);
   const [uploadPhase, setUploadPhase] =
-      useState<UploadPhase>("idle");
+      useState<UploadPhase>(() => persisted.uploadPhase || "idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const uploadInProgress = useRef(false);
   const [preview, setPreview] =
-      useState<CvAnalysisPreviewResponse | null>(null);
+      useState<CvAnalysisPreviewResponse | null>(() => persisted.preview || null);
 
   const [analysisBusy, setAnalysisBusy] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const analysisInProgress = useRef(false);
+
+  useEffect(() => {
+    window.localStorage.setItem(CV_FLOW_STORAGE_KEY, JSON.stringify({ state, cvId, uploadPhase, preview }));
+  }, [state, cvId, uploadPhase, preview]);
 
   const value = useMemo<CvAnalysisSession>(() => ({
     ...state,
@@ -220,11 +232,8 @@ export function CvAnalysisProvider({
 
         setUploadPhase("succeeded");
       } catch (error) {
-        setUploadError(
-            error instanceof Error
-                ? error.message
-                : "The CV upload could not be completed.",
-        );
+        console.error("CV upload/parsing failed", error);
+        setUploadError("CV parsing failed. Please try uploading your CV again.");
         setUploadPhase("failed");
       } finally {
         uploadInProgress.current = false;
@@ -246,7 +255,7 @@ export function CvAnalysisProvider({
     analysisBusy,
     analysisError,
 
-    submitGoals: async (answers) => {
+      submitGoals: async (answers, onProgress) => {
       if (analysisInProgress.current || uploadInProgress.current) {
         return false;
       }
@@ -264,7 +273,8 @@ export function CvAnalysisProvider({
       try {
         const request = toGoalsRequest(answers);
 
-        await cvApi.saveGoals(cvId, request);
+          onProgress?.("matching");
+          await cvApi.saveGoals(cvId, request);
 
         setState((previous) => ({
           ...previous,
@@ -275,13 +285,15 @@ export function CvAnalysisProvider({
           },
         }));
 
-        const result = await cvApi.analyze(cvId);
+          onProgress?.("calculating");
+          const result = await cvApi.analyze(cvId);
 
         if (result.cvId !== cvId) {
           throw new Error("The analysis response does not match this CV.");
         }
 
-        setPreview(result);
+          setPreview(result);
+          onProgress?.("complete");
         return true;
       } catch (error) {
         setAnalysisError(

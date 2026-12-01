@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useKeycloak } from "../components/auth/KeycloakProvider";
+import { keycloak } from "../services/keycloak";
 
 export type CandidateSessionUser = { email: string; name: string; initials: string; candidateId?: string; token?: string };
 const USER_KEY = "welhire-demo-user";
@@ -23,13 +25,30 @@ function readUser(): CandidateSessionUser | null {
 }
 
 export function useCandidateSession() {
-  const [user, setUser] = useState<CandidateSessionUser | null>(() => readUser());
+  const keycloakAuth = useKeycloak();
+  const userFromKeycloak = (): CandidateSessionUser | null => {
+    if (!keycloak.authenticated) return null;
+    const parsed = keycloak.tokenParsed as { email?: string; name?: string; preferred_username?: string } | undefined;
+    const email = parsed?.email || parsed?.preferred_username;
+    if (!email) return null;
+    const name = parsed?.name || nameFromEmail(email);
+    return { email, name, initials: initialsFromName(name), token: keycloak.token };
+  };
+  const [user, setUser] = useState<CandidateSessionUser | null>(() => userFromKeycloak() || readUser());
   useEffect(() => {
     const sync = () => setUser(readUser());
     window.addEventListener("storage", sync);
     window.addEventListener("welhire-auth-changed", sync);
     return () => { window.removeEventListener("storage", sync); window.removeEventListener("welhire-auth-changed", sync); };
   }, []);
+  useEffect(() => {
+    if (!keycloakAuth.ready) return;
+    if (!keycloakAuth.authenticated) {
+      setUser(userFromKeycloak() || readUser());
+      return;
+    }
+    setUser(userFromKeycloak());
+  }, [keycloakAuth.authenticated, keycloakAuth.ready, keycloakAuth.token]);
   const saveUser = (nextUser: CandidateSessionUser) => {
     const name = nameFromEmail(nextUser.email);
     const normalized = { ...nextUser, name, initials: initialsFromName(name) };
@@ -44,10 +63,14 @@ export function useCandidateSession() {
     saveUser(nextUser);
     return nextUser;
   };
-  const logout = () => {
+  const logout = async () => {
     window.localStorage.clear();
     setUser(null);
     window.dispatchEvent(new Event("welhire-auth-changed"));
+    if (keycloakAuth.authenticated) await keycloakAuth.logout();
   };
-  return { user, isAuthenticated: Boolean(user), saveUser, signIn, logout };
+  const isAuthenticated = keycloakAuth.ready
+    ? keycloakAuth.authenticated
+    : keycloak.authenticated || Boolean(user);
+  return { user, isAuthenticated, saveUser, signIn, logout };
 }
