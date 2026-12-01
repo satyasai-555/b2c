@@ -4,6 +4,17 @@
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": true,
+  "loginTheme": "welhire_keycloak_theme",
+  "emailTheme": "welhire_keycloak_theme",
+  "smtpServer": {
+    "host": "mailhog",
+    "port": "1025",
+    "from": "no-reply@welhire.local",
+    "fromDisplayName": "WelHire",
+    "ssl": "false",
+    "starttls": "false",
+    "auth": "false"
+  },
   "clients": [
     {
       "clientId": "welhire-web",

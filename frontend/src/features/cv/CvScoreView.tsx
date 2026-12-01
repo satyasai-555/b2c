@@ -1,28 +1,39 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import Header from "../landing/LandingComponents/Header";
 import Footer from "../landing/LandingComponents/Footer";
-import UnlockModal from "../auth/signup/UnlockModal";
 import { useCvAnalysis } from "./CvAnalysisContext";
 import { useCandidateSession } from "../../hooks/useCandidateSession";
+import { keycloak, login } from "../../services/keycloak";
+import { candidateApi } from "../../services/candidateApi";
 
 export default function CvScoreView() {
   const { preview } = useCvAnalysis();
-  const { isAuthenticated, saveUser } = useCandidateSession();
+  const { isAuthenticated } = useCandidateSession();
+  const signedIn = isAuthenticated || keycloak.authenticated;
+  const navigate = useNavigate();
 
-  const [open, setOpen] = useState(false);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
 
   const requestFullReport = () => {
-    if (isAuthenticated) {
-      setAccessMessage(
-          "You are signed in. Full report access will be available once CV linking is connected.",
-      );
+    if (signedIn) {
+      navigate("/cv-analysis/report");
       return;
     }
 
+    window.localStorage.setItem("welhire-cv-report-after-login", "true");
     setAccessMessage(null);
-    setOpen(true);
+    window.localStorage.setItem("welhire-cv-report-after-login", "true");
+    void (async () => {
+      try {
+        const guestSessionId = window.localStorage.getItem("welhire-guest-session-id") || crypto.randomUUID();
+        window.localStorage.setItem("welhire-guest-session-id", guestSessionId);
+        await candidateApi.createGuest(guestSessionId);
+        await login();
+      } catch (error) {
+        setAccessMessage(error instanceof Error ? error.message : "Unable to start Keycloak login.");
+      }
+    })();
   };
 
   if (!preview) {
@@ -134,7 +145,7 @@ export default function CvScoreView() {
                         type="button"
                         className="cv-report-row flex min-h-24 w-full items-center gap-3 rounded-2xl bg-slate-50 p-4 text-left hover:bg-indigo-50 sm:gap-4"
                         key={title}
-                        onClick={requestFullReport}
+                        onClick={() => { if (!signedIn) requestFullReport(); }}
                     >
                   <span className="cv-report-value grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-xl font-bold text-[#10a98c] shadow-sm">
                     {value}
@@ -151,7 +162,7 @@ export default function CvScoreView() {
                   </span>
 
                       <span className="rounded-full bg-white px-3 py-1.5 text-xs text-slate-500 shadow-sm">
-                    Locked
+                    {signedIn ? "Available" : "Locked"}
                   </span>
                     </button>
                 ))}
@@ -159,7 +170,7 @@ export default function CvScoreView() {
             </article>
           </div>
 
-          <section className="mt-6 rounded-3xl bg-slate-50 px-5 py-10 text-center sm:px-10">
+          {!signedIn && <section className="mt-6 rounded-3xl bg-slate-50 px-5 py-10 text-center sm:px-10">
           <span className="cv-unlock-icon mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#5754bd] text-2xl text-white">
             <img
                 src="/images/UnlockImage.svg"
@@ -177,7 +188,7 @@ export default function CvScoreView() {
                 className="mt-6 rounded-full bg-[#5754bd] px-7 py-3.5 font-bold text-white shadow-lg shadow-indigo-200"
                 onClick={requestFullReport}
             >
-              {isAuthenticated
+              {signedIn
                   ? "View your full report"
                   : "Log in to unlock your full report"}
             </button>
@@ -190,28 +201,8 @@ export default function CvScoreView() {
                   {accessMessage}
                 </p>
             )}
-          </section>
+          </section>}
         </section>
-
-        {open && (
-            <UnlockModal
-                onClose={() => setOpen(false)}
-                onUnlocked={(auth) => {
-                  saveUser({
-                    email: auth.candidate.email,
-                    name: auth.candidate.name || auth.candidate.email,
-                    initials: auth.candidate.initials || "C",
-                    candidateId: auth.candidate.id,
-                    token: auth.token,
-                  });
-
-                  setOpen(false);
-                  setAccessMessage(
-                      "You are signed in. Full report access will be available once CV linking is connected.",
-                  );
-                }}
-            />
-        )}
 
         <Footer onAction={() => {}} />
       </main>

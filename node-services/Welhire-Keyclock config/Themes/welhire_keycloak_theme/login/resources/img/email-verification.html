@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WeHire - Email Verification</title>
+    <style>
+
+    </style>
+  </head>
+  <body>
+    <!-- Header with Logo -->
+    <header>
+      <div class="logo">
+        <div class="logo-w">
+          W
+          <div class="logo-circle"></div>
+        </div>
+        <span class="logo-hire">Hire</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+      <div class="container">
+        <div class="content-grid">
+          <!-- Left Side - Illustration -->
+          <div class="illustration-section">
+            <img
+              src="email-illustration.png"
+              alt="Email Verification Illustration"
+            />
+          </div>
+
+          <!-- Right Side - Form -->
+          <div class="form-section">
+            <div class="form-header">
+              <h1>Verify Your Email</h1>
+              <p>We need to verify your email address before proceeding</p>
+            </div>
+
+            <form id="verificationForm">
+              <!-- Email ID Input -->
+              <div class="form-group">
+                <div class="input-wrapper">
+                  <div class="input-icon icon-user"></div>
+                  <input
+                    type="email"
+                    id="emailId"
+                    placeholder="Email ID"
+                    required
+                  />
+                </div>
+              </div>
+
+              <!-- Verification Code Input -->
+              <div class="form-group">
+                <div class="input-wrapper">
+                  <div class="input-icon icon-lock"></div>
+                  <input
+                    type="text"
+                    id="verificationCode"
+                    placeholder="Verification Code"
+                    required
+                  />
+                </div>
+              </div>
+
+              <!-- Verify Button -->
+              <button type="submit" class="verify-btn">Verify Code</button>
+
+              <!-- Use Different Email Link -->
+              <div class="alternative-link">
+                <button type="button" onclick="useDifferentEmail()">
+                  Use different email
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+      <div class="footer-content">
+        <p>© Copyright By Welspun Transformation Services Limited</p>
+        <div class="footer-links">
+          <button onclick="openPrivacyPolicy()">Privacy Policy</button>
+          <span>|</span>
+          <button onclick="openTerms()">Term & Condition</button>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // Form submission handler
+      document
+        .getElementById("verificationForm")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
+
+          const emailId = document.getElementById("emailId").value;
+          const verificationCode =
+            document.getElementById("verificationCode").value;
+
+          console.log("Verifying:", { emailId, verificationCode });
+          alert("Verification submitted!\nEmail: " + emailId);
+        });
+
+      // Use different email handler
+      function useDifferentEmail() {
+        document.getElementById("emailId").value = "";
+        document.getElementById("verificationCode").value = "";
+        document.getElementById("emailId").focus();
+      }
+
+      // Footer link handlers
+      function openPrivacyPolicy() {
+        console.log("Opening Privacy Policy");
+        // Add your privacy policy URL here
+      }
+
+      function openTerms() {
+        console.log("Opening Terms & Conditions");
+        // Add your terms URL here
+      }
+    </script>
+  </body>
+</html>

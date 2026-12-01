@@ -71,10 +71,7 @@ public class CvAnalysisService {
                             .orElseThrow(this::uploadNotFound);
 
                     switch (upload.getAnalysisStatus()) {
-                        case SUCCEEDED -> {
-                            return new Preparation(true, null);
-                        }
-
+                        case SUCCEEDED -> upload.resetAnalysis();
                         case PROCESSING -> throw new CvUploadException(
                                 HttpStatus.CONFLICT,
                                 "CV_ANALYSIS_IN_PROGRESS",
@@ -160,7 +157,9 @@ public class CvAnalysisService {
                     Instant.now()
             );
 
-            saved = analysisRepository.insert(document);
+            // cvId is the document key, so a re-analysis replaces the previous
+            // result instead of creating a second result for the same CV.
+            saved = analysisRepository.save(document);
 
         } catch (RuntimeException exception) {
             String failureCode =

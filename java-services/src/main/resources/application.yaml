@@ -13,14 +13,9 @@ spring:
     jdbc:
       initialize-schema: never
 
-  #Mongo DB config
-  mongodb:
-    uri: ${B2C_MONGODB_URI}
-    representation:
-      uuid: standard
-
   data:
     mongodb:
+      uri: ${B2C_MONGODB_URI}
       representation:
         big-decimal: decimal128
 

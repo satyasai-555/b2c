@@ -63,14 +63,12 @@ public class AzureBlobConfiguration {
         client.getBlobContainerClient(containerName)
                 .createIfNotExists();
 
-        BlobCorsRule corsRule = new BlobCorsRule()
-                .setAllowedOrigins(allowedOrigin)
-                .setAllowedMethods("PUT,OPTIONS")
-                .setAllowedHeaders(
-                        "Content-Type,x-ms-blob-type,If-None-Match"
-                )
-                .setExposedHeaders("ETag,x-ms-request-id")
-                .setMaxAgeInSeconds(3600);
+       BlobCorsRule corsRule = new BlobCorsRule()
+        .setAllowedOrigins("*")
+        .setAllowedMethods("GET,PUT,POST,DELETE,HEAD,OPTIONS")
+        .setAllowedHeaders("*")
+        .setExposedHeaders("*")
+        .setMaxAgeInSeconds(3600);
 
         var properties = client.getProperties();
 

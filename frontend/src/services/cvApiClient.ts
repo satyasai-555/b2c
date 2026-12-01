@@ -1,5 +1,6 @@
-const CV_API_BASE_URL = (
-    (import.meta.env.VITE_CV_API_BASE_URL as string | undefined) ?? ""
+const JAVA_API_BASE_URL = (
+    (import.meta.env.VITE_JAVA_API_BASE_URL as string | undefined) ??
+    "http://localhost:9001"
 ).replace(/\/+$/, "");
 
 type CsrfResponse = {
@@ -59,7 +60,7 @@ async function readResponse<T>(response: Response): Promise<T> {
 }
 
 async function getCsrfToken(): Promise<CsrfResponse> {
-    const response = await fetch(`${CV_API_BASE_URL}/api/v1/csrf`, {
+    const response = await fetch(`${JAVA_API_BASE_URL}/api/v1/csrf`, {
         method: "GET",
         credentials: "include",
         cache: "no-store",
@@ -110,7 +111,7 @@ export async function cvRequest<T>(
         headers.set(csrf.headerName, csrf.token);
     }
 
-    const response = await fetch(`${CV_API_BASE_URL}${path}`, {
+    const response = await fetch(`${JAVA_API_BASE_URL}${path}`, {
         method,
         credentials: "include",
         cache: "no-store",
