@@ -699,7 +699,7 @@ public class InterviewQuestionService {
                 || !session.candidateId().equals(
                 answer.getCandidateId()
         )
-                || !hasText(answer.getAnswerText())
+                || answer.getAnswerText() == null
                 || answer.getSubmittedAt() == null
                 || answer.getVersion() == null
                 || answer.getFollowUps() == null) {
@@ -746,18 +746,12 @@ public class InterviewQuestionService {
             }
 
             boolean answered =
-                    hasText(followUp.getAnswerText());
+                    followUp.getAnswerText() != null;
 
             boolean last =
                     index == followUps.size() - 1;
 
-            if (answered == (followUp.getSubmittedAt() == null)
-                    || (!answered
-                    && (!last || !active))
-                    || (!answered
-                    && followUp.getAnswerText() != null)
-                    || (!answered
-                    && answer.getDecisionAttemptId() != null)) {
+            if (answered == (followUp.getSubmittedAt() == null) || !answered && (!last || !active) || !answered && answer.getDecisionAttemptId() != null) {
 
                 throw persistenceFailure(
                         "Persisted follow-up answer is inconsistent"
@@ -868,7 +862,7 @@ public class InterviewQuestionService {
             }
         }
 
-        if (!hasText(previouslyStoredAnswer)) {
+        if (previouslyStoredAnswer == null) {
 
             throw outOfSequence();
         }
@@ -945,9 +939,7 @@ public class InterviewQuestionService {
 
         boolean nextQuestionDecisionPending =
                 activeTurn != null
-                        && hasText(
-                        activeTurn.answerText()
-                );
+                        && activeTurn.answerText() != null;
 
         return new InterviewProgressResponseDto(
 
@@ -1114,23 +1106,11 @@ public class InterviewQuestionService {
         }
     }
 
-    private String normalizeAnswer(
-            String answerText
-    ) {
+    private String normalizeAnswer(String answerText) {
 
-        if (answerText == null) {
-
-            return null;
-        }
-
-        if (answerText.isBlank()) {
-
-            throw invalidRequest(
-                    "Interview answer cannot be blank"
-            );
-        }
-
-        return answerText.strip();
+        return answerText == null
+                ? null
+                : answerText.strip();
     }
 
     private boolean hasText(String value) {

@@ -30,12 +30,31 @@ export function verifiedProgress(value: InterviewProgressResponse, session: Inte
     return value;
 }
 
-export function buildAnswer(progress: InterviewProgressResponse | null, text: string): InterviewAnswerRequest | null {
+export function buildAnswer(
+    progress: InterviewProgressResponse | null,
+    text: string
+): InterviewAnswerRequest | null {
+
     const q = progress?.currentQuestion;
-    if (!progress || !q || !isActive(progress.status) || progress.allQuestionsAnswered || progress.nextQuestionDecisionPending
-        || !isObjectId(q.questionId) || !isUuid(q.answerToken)
-        || !nonBlank(text) || text.length > MAX_ANSWER_LENGTH) return null;
-    return { questionId: q.questionId, answerToken: q.answerToken, answerText: text.trim() };
+
+    if (!progress
+        || !q
+        || !isActive(progress.status)
+        || progress.allQuestionsAnswered
+        || progress.nextQuestionDecisionPending
+        || !isObjectId(q.questionId)
+        || !isUuid(q.answerToken)
+        || typeof text !== "string"
+        || text.length > MAX_ANSWER_LENGTH) {
+
+        return null;
+    }
+
+    return {
+        questionId: q.questionId,
+        answerToken: q.answerToken,
+        answerText: text.trim()
+    };
 }
 
 export function sameQuestion(a: InterviewQuestionResponse | null, b: InterviewQuestionResponse | null): boolean {

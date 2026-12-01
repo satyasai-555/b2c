@@ -1544,5 +1544,343 @@ class InterviewQuestionServiceTest {
                 .commit(any());
     }
 
+    @Test
+    void shouldPersistEmptyMainAnswerAndAdvanceToNextQuestion() {
 
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenReturn(
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        )
+                );
+
+        var response = submitMainAnswer(
+                FIRST_QUESTION_ID,
+                ""
+        );
+
+        var storedAnswer =
+                persistedAnswers.get(FIRST_QUESTION_ID);
+
+        assertNotNull(storedAnswer);
+        assertEquals("", storedAnswer.getAnswerText());
+        assertNotNull(storedAnswer.getSubmittedAt());
+
+        assertEquals(
+                SECOND_QUESTION_ID,
+                response.currentQuestion().questionId()
+        );
+
+        assertEquals(1, response.answeredQuestions());
+        assertFalse(response.nextQuestionDecisionPending());
+
+        verify(interviewAnswerRepository)
+                .insert(any(InterviewAnswerDocument.class));
+
+        verify(nextQuestionClient).getNextQuestion(
+                new NextQuestionRequest(
+                        SESSION_ID,
+                        FIRST_QUESTION_ID,
+                        ""
+                )
+        );
+    }
+
+    @Test
+    void shouldNormalizeWhitespaceOnlyAnswerToEmptyString() {
+
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenReturn(
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        )
+                );
+
+        submitMainAnswer(
+                FIRST_QUESTION_ID,
+                "   \n\t  "
+        );
+
+        var storedAnswer =
+                persistedAnswers.get(FIRST_QUESTION_ID);
+
+        assertEquals("", storedAnswer.getAnswerText());
+        assertNotNull(storedAnswer.getSubmittedAt());
+
+        verify(nextQuestionClient).getNextQuestion(
+                new NextQuestionRequest(
+                        SESSION_ID,
+                        FIRST_QUESTION_ID,
+                        ""
+                )
+        );
+    }
+
+    @Test
+    void shouldPersistEmptyFollowUpAnswer() {
+
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenReturn(
+                        followUpResponse("Can you elaborate?"),
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        )
+                );
+
+        var first = submitMainAnswer(
+                FIRST_QUESTION_ID,
+                MAIN_ANSWER
+        );
+
+        var response =
+                interviewQuestionService.submitAnswer(
+                        CANDIDATE_ID,
+                        SESSION_ID,
+                        new InterviewAnswerRequestDto(
+                                FIRST_QUESTION_ID,
+                                "",
+                                first.currentQuestion()
+                                        .answerToken()
+                        )
+                );
+
+        var storedAnswer =
+                persistedAnswers.get(FIRST_QUESTION_ID);
+
+        var followUp = storedAnswer.getFollowUps().getFirst();
+
+        assertEquals(MAIN_ANSWER, storedAnswer.getAnswerText());
+        assertEquals("", followUp.getAnswerText());
+        assertNotNull(followUp.getSubmittedAt());
+
+        assertEquals(
+                SECOND_QUESTION_ID,
+                response.currentQuestion().questionId()
+        );
+
+        assertEquals(1, response.answeredQuestions());
+
+        verify(nextQuestionClient).getNextQuestion(
+                new NextQuestionRequest(
+                        SESSION_ID,
+                        FIRST_QUESTION_ID,
+                        ""
+                )
+        );
+    }
+
+    @Test
+    void shouldHandleDuplicateEmptyAnswerSubmission() {
+
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenReturn(
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        )
+                );
+
+        var original = submitMainAnswer(
+                FIRST_QUESTION_ID,
+                ""
+        );
+
+        var duplicate = submitMainAnswer(
+                FIRST_QUESTION_ID,
+                ""
+        );
+
+        assertEquals(
+                original.currentQuestion(),
+                duplicate.currentQuestion()
+        );
+
+        assertEquals(
+                original.answeredQuestions(),
+                duplicate.answeredQuestions()
+        );
+
+        assertEquals(1, persistedAnswers.size());
+
+        assertEquals(
+                "",
+                persistedAnswers.get(FIRST_QUESTION_ID)
+                        .getAnswerText()
+        );
+
+        verify(nextQuestionClient, times(1))
+                .getNextQuestion(any());
+
+        verify(interviewAnswerRepository, times(1))
+                .insert(any(InterviewAnswerDocument.class));
+    }
+
+    @Test
+    void shouldRejectChangedPreviouslySubmittedEmptyAnswer() {
+
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenReturn(
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        )
+                );
+
+        submitMainAnswer(
+                FIRST_QUESTION_ID,
+                ""
+        );
+
+        var exception = assertThrows(
+                InterviewSessionException.class,
+                () -> submitMainAnswer(
+                        FIRST_QUESTION_ID,
+                        "A different answer"
+                )
+        );
+
+        assertEquals(
+                InterviewSessionException.Code
+                        .ANSWER_ALREADY_SUBMITTED,
+                exception.getCode()
+        );
+
+        assertEquals(
+                "",
+                persistedAnswers.get(FIRST_QUESTION_ID)
+                        .getAnswerText()
+        );
+
+        verify(nextQuestionClient, times(1))
+                .getNextQuestion(any());
+    }
+
+    @Test
+    void shouldRetainEmptyAnswerWhenAiFailsAndAllowExplicitRetry() {
+
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenThrow(
+                        new InterviewSessionException(
+                                InterviewSessionException.Code
+                                        .SERVICE_UNAVAILABLE,
+                                "AI service unavailable"
+                        )
+                )
+                .thenReturn(
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        )
+                );
+
+        assertThrows(
+                InterviewSessionException.class,
+                () -> submitMainAnswer(
+                        FIRST_QUESTION_ID,
+                        ""
+                )
+        );
+
+        var storedAnswer =
+                persistedAnswers.get(FIRST_QUESTION_ID);
+
+        assertNotNull(storedAnswer);
+        assertEquals("", storedAnswer.getAnswerText());
+        assertNotNull(storedAnswer.getSubmittedAt());
+        assertNull(storedAnswer.getDecisionAttemptId());
+
+        var pending =
+                interviewQuestionService.getCurrentQuestion(
+                        CANDIDATE_ID,
+                        SESSION_ID
+                );
+
+        assertTrue(pending.nextQuestionDecisionPending());
+        assertFalse(pending.allQuestionsAnswered());
+
+        var retried =
+                interviewQuestionService.submitAnswer(
+                        CANDIDATE_ID,
+                        SESSION_ID,
+                        new InterviewAnswerRequestDto(
+                                FIRST_QUESTION_ID,
+                                null,
+                                pending.currentQuestion()
+                                        .answerToken()
+                        )
+                );
+
+        assertEquals(
+                SECOND_QUESTION_ID,
+                retried.currentQuestion().questionId()
+        );
+
+        assertFalse(retried.nextQuestionDecisionPending());
+
+        verify(nextQuestionClient, times(2))
+                .getNextQuestion(
+                        new NextQuestionRequest(
+                                SESSION_ID,
+                                FIRST_QUESTION_ID,
+                                ""
+                        )
+                );
+
+        verify(interviewAnswerRepository, times(1))
+                .insert(any(InterviewAnswerDocument.class));
+    }
+
+    @Test
+    void shouldCompleteQuestionExecutionWithAllEmptyAnswers() {
+
+        when(nextQuestionClient.getNextQuestion(any()))
+                .thenReturn(
+                        nextMainResponse(
+                                SECOND_QUESTION_ID,
+                                SECOND_QUESTION
+                        ),
+                        nextMainResponse(
+                                THIRD_QUESTION_ID,
+                                THIRD_QUESTION
+                        ),
+                        new NextQuestionResponse(
+                                null,
+                                null,
+                                false,
+                                null
+                        )
+                );
+
+        submitMainAnswer(FIRST_QUESTION_ID, "");
+        submitMainAnswer(SECOND_QUESTION_ID, "");
+
+        var response =
+                submitMainAnswer(THIRD_QUESTION_ID, "");
+
+        assertTrue(response.allQuestionsAnswered());
+        assertNull(response.currentQuestion());
+        assertFalse(response.nextQuestionDecisionPending());
+
+        assertEquals(3, response.answeredQuestions());
+        assertEquals(3, persistedAnswers.size());
+
+        assertTrue(
+                persistedAnswers.values()
+                        .stream()
+                        .allMatch(answer ->
+                                "".equals(answer.getAnswerText())
+                                        && answer.getSubmittedAt() != null
+                        )
+        );
+
+        assertTrue(
+                questionsDocument.isQuestionExecutionCompleted()
+        );
+
+        verify(nextQuestionClient, times(3))
+                .getNextQuestion(any());
+    }
 }

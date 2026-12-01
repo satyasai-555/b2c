@@ -1,5 +1,6 @@
 package org.welhire.b2c.interview.internal.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.welhire.b2c.interview.QuestionCategory;
 
 import java.util.List;
@@ -14,6 +15,7 @@ public record InterviewQuestionReviewResponseDto(
 
         String question,
 
+        @JsonInclude(JsonInclude.Include.ALWAYS)
         String answerText,
 
         Integer score,

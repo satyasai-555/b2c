@@ -333,13 +333,13 @@ class NextQuestionClientTest {
     }
 
     @Test
-    void shouldRejectBlankAnswer() {
+    void shouldRejectNullAnswer() {
 
         NextQuestionRequest request =
                 new NextQuestionRequest(
                         INTERVIEW_SESSION_ID,
                         CURRENT_QUESTION_ID,
-                        " "
+                        null
                 );
 
         InterviewSessionException exception =
@@ -466,5 +466,138 @@ class NextQuestionClientTest {
         );
 
         assertNull(exception.getCause());
+    }
+
+    @Test
+    void shouldAcceptEmptyAnswerAndReturnNextMainQuestion() {
+
+        String expectedRequest = """
+            {
+                "interviewSessionId": "%s",
+                "questionId": "%s",
+                "answer": ""
+            }
+            """.formatted(
+                INTERVIEW_SESSION_ID,
+                CURRENT_QUESTION_ID
+        );
+
+        String responseBody = """
+            {
+                "questionId": "%s",
+                "followUp": false,
+                "question": "%s"
+            }
+            """.formatted(
+                NEXT_QUESTION_ID,
+                NEXT_QUESTION
+        );
+
+        mockServer.expect(requestTo(ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(
+                        content().contentTypeCompatibleWith(
+                                MediaType.APPLICATION_JSON
+                        )
+                )
+                .andExpect(content().json(expectedRequest))
+                .andRespond(
+                        withSuccess(
+                                responseBody,
+                                MediaType.APPLICATION_JSON
+                        )
+                );
+
+        NextQuestionRequest request =
+                new NextQuestionRequest(
+                        INTERVIEW_SESSION_ID,
+                        CURRENT_QUESTION_ID,
+                        ""
+                );
+
+        NextQuestionResponse response =
+                nextQuestionClient.getNextQuestion(request);
+
+        assertFalse(response.followUp());
+
+        assertEquals(
+                NEXT_QUESTION_ID,
+                response.questionId()
+        );
+
+        assertEquals(
+                NEXT_QUESTION,
+                response.question()
+        );
+
+        assertNull(response.parentQuestionId());
+    }
+
+    @Test
+    void shouldAcceptEmptyAnswerAndReturnEndOfQuestions() {
+
+        String expectedRequest = """
+            {
+                "interviewSessionId": "%s",
+                "questionId": "%s",
+                "answer": ""
+            }
+            """.formatted(
+                INTERVIEW_SESSION_ID,
+                CURRENT_QUESTION_ID
+        );
+
+        mockServer.expect(requestTo(ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json(expectedRequest))
+                .andRespond(
+                        withSuccess(
+                                """
+                                {
+                                    "questionId": null,
+                                    "followUp": false,
+                                    "question": null
+                                }
+                                """,
+                                MediaType.APPLICATION_JSON
+                        )
+                );
+
+        NextQuestionResponse response =
+                nextQuestionClient.getNextQuestion(
+                        new NextQuestionRequest(
+                                INTERVIEW_SESSION_ID,
+                                CURRENT_QUESTION_ID,
+                                ""
+                        )
+                );
+
+        assertFalse(response.followUp());
+        assertNull(response.questionId());
+        assertNull(response.parentQuestionId());
+        assertNull(response.question());
+    }
+
+    @Test
+    void shouldRejectOversizedAnswer() {
+
+        NextQuestionRequest request =
+                new NextQuestionRequest(
+                        INTERVIEW_SESSION_ID,
+                        CURRENT_QUESTION_ID,
+                        "x".repeat(20_001)
+                );
+
+        InterviewSessionException exception =
+                assertThrows(
+                        InterviewSessionException.class,
+                        () -> nextQuestionClient
+                                .getNextQuestion(request)
+                );
+
+        assertEquals(
+                InterviewSessionException.Code.INVALID_REQUEST,
+                exception.getCode()
+        );
     }
 }

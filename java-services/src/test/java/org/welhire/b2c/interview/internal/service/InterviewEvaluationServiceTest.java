@@ -2596,27 +2596,65 @@ class InterviewEvaluationServiceTest {
 
     @ParameterizedTest
     @EnumSource(InvalidAnswerText.class)
-    void shouldRejectBlankMainOrFollowUpTextBeforeClaim(InvalidAnswerText field) {
+    void shouldRejectNullAnswersOrBlankFollowUpQuestionBeforeClaim(
+            InvalidAnswerText field
+    ) {
 
-        stubSession(createSession(InterviewType.ROLE_BASED,
-                InterviewStatus.COMPLETED, InterviewEvaluationStatus.NOT_STARTED, null));
+        stubSession(
+                createSession(
+                        InterviewType.ROLE_BASED,
+                        InterviewStatus.COMPLETED,
+                        InterviewEvaluationStatus.NOT_STARTED,
+                        null
+                )
+        );
+
         stubNoStoredEvaluation();
-        InterviewAnswerDocument firstAnswer = stubQuestionContext(InterviewType.ROLE_BASED, true);
+
+        InterviewAnswerDocument firstAnswer =
+                stubQuestionContext(
+                        InterviewType.ROLE_BASED,
+                        true
+                );
 
         switch (field) {
-            case MAIN_ANSWER -> firstAnswer.setAnswerText("   ");
-            case FOLLOW_UP_QUESTION -> firstAnswer.getFollowUps().getFirst().setQuestion("   ");
-            case FOLLOW_UP_ANSWER -> firstAnswer.getFollowUps().getFirst().setAnswerText("   ");
+            case MAIN_ANSWER ->
+                    firstAnswer.setAnswerText(null);
+
+            case FOLLOW_UP_QUESTION ->
+                    firstAnswer.getFollowUps()
+                            .getFirst()
+                            .setQuestion("   ");
+
+            case FOLLOW_UP_ANSWER ->
+                    firstAnswer.getFollowUps()
+                            .getFirst()
+                            .setAnswerText(null);
         }
 
         InterviewSessionException failure =
-                assertThrows(InterviewSessionException.class, this::evaluate);
-        assertEquals(InterviewSessionException.Code.PERSISTENCE_FAILED, failure.getCode());
-        assertEquals(field == InvalidAnswerText.MAIN_ANSWER
+                assertThrows(
+                        InterviewSessionException.class,
+                        this::evaluate
+                );
+
+        assertEquals(
+                InterviewSessionException.Code.PERSISTENCE_FAILED,
+                failure.getCode()
+        );
+
+        assertEquals(
+                field == InvalidAnswerText.MAIN_ANSWER
                         ? "Persisted interview answer is invalid"
                         : "Interview contains an incomplete follow-up answer",
-                failure.getMessage());
-        verifyNoInteractions(interviewAnalysisClientProvider, interviewAnalysisClient);
+                failure.getMessage()
+        );
+
+        verifyNoInteractions(
+                interviewAnalysisClientProvider,
+                interviewAnalysisClient
+        );
+
         verifyNoEvaluationClaim();
         verifyNoCompletionUpdate();
         verifyNoFailureUpdate();
@@ -2698,6 +2736,269 @@ class InterviewEvaluationServiceTest {
                 audioUrl, videoUrl, audioUrl == null ? null : NOW, videoUrl == null ? null : NOW,
                 source.interviewEvaluationId(), source.interviewEvaluationStatus(),
                 source.interviewEvaluationUpdatedAt());
+    }
+
+    @Test
+    void shouldEvaluateInterviewWithEmptyMainAnswer() {
+
+        stubNewEvaluation(
+                InterviewType.ROLE_BASED,
+                InterviewEvaluationStatus.NOT_STARTED
+        );
+
+        var firstAnswer =
+                stubQuestionContext(
+                        InterviewType.ROLE_BASED,
+                        true
+                );
+
+        firstAnswer.setAnswerText("");
+
+        when(
+                interviewAnalysisClient.analyzeRoleBased(
+                        createRoleBasedRequest()
+                )
+        ).thenReturn(validAnalysisResponse());
+
+        stubSuccessfulPersistence();
+
+        var result = evaluate();
+
+        assertNotNull(result);
+
+        assertEquals(
+                2,
+                result.questionByQuestionReview()
+                        .totalQuestionsAnalyzed()
+        );
+
+        assertTrue(
+                result.questionByQuestionReview()
+                        .questions()
+                        .stream()
+                        .anyMatch(question ->
+                                FIRST_QUESTION_ID.equals(
+                                        question.questionId()
+                                )
+                        )
+        );
+
+        verify(interviewAnalysisClient, times(1))
+                .analyzeRoleBased(createRoleBasedRequest());
+
+        verify(interviewEvaluationRepository)
+                .insert(any(InterviewEvaluationDocument.class));
+
+        verifyNoFailureUpdate();
+    }
+
+    @Test
+    void shouldEvaluateInterviewWithEmptyFollowUpAnswers() {
+
+        stubNewEvaluation(
+                InterviewType.ROLE_BASED,
+                InterviewEvaluationStatus.NOT_STARTED
+        );
+
+        var firstAnswer =
+                stubQuestionContext(
+                        InterviewType.ROLE_BASED,
+                        true
+                );
+
+        firstAnswer.getFollowUps()
+                .forEach(followUp ->
+                        followUp.setAnswerText("")
+                );
+
+        when(
+                interviewAnalysisClient.analyzeRoleBased(
+                        createRoleBasedRequest()
+                )
+        ).thenReturn(validAnalysisResponse());
+
+        stubSuccessfulPersistence();
+
+        var result = evaluate();
+
+        assertNotNull(result);
+
+        assertEquals(
+                2,
+                result.questionByQuestionReview()
+                        .totalQuestionsAnalyzed()
+        );
+
+        verify(interviewAnalysisClient, times(1))
+                .analyzeRoleBased(createRoleBasedRequest());
+
+        verify(interviewEvaluationRepository)
+                .insert(any(InterviewEvaluationDocument.class));
+
+        verifyNoFailureUpdate();
+    }
+
+    @Test
+    void shouldEvaluateInterviewWithAllEmptySubmittedAnswers() {
+
+        stubNewEvaluation(
+                InterviewType.ROLE_BASED,
+                InterviewEvaluationStatus.NOT_STARTED
+        );
+
+        var firstAnswer =
+                createAnswer(FIRST_QUESTION_ID, 1);
+
+        var secondAnswer =
+                createAnswer(SECOND_QUESTION_ID, 2);
+
+        firstAnswer.setAnswerText("");
+        secondAnswer.setAnswerText("");
+
+        var followUp = createFollowUp(true);
+        followUp.setAnswerText("");
+
+        firstAnswer.getFollowUps().add(followUp);
+
+        when(
+                interviewAnswerRepository
+                        .findByInterviewSessionIdAndCandidateIdOrderBySequenceNumberAsc(
+                                SESSION_ID,
+                                CANDIDATE_ID
+                        )
+        ).thenReturn(
+                List.of(firstAnswer, secondAnswer)
+        );
+
+        when(
+                interviewAnalysisClient.analyzeRoleBased(
+                        createRoleBasedRequest()
+                )
+        ).thenReturn(validAnalysisResponse());
+
+        stubSuccessfulPersistence();
+
+        var result = evaluate();
+
+        assertNotNull(result);
+
+        assertEquals(
+                2,
+                result.questionByQuestionReview()
+                        .totalQuestionsAnalyzed()
+        );
+
+        verify(interviewAnalysisClient, times(1))
+                .analyzeRoleBased(createRoleBasedRequest());
+
+        verify(interviewEvaluationRepository)
+                .insert(any(InterviewEvaluationDocument.class));
+
+        verifyNoFailureUpdate();
+    }
+
+    @Test
+    void shouldPreserveEmptyAnswerInEvaluationReport() {
+
+        InterviewSession session =
+                createSession(
+                        InterviewType.ROLE_BASED,
+                        InterviewStatus.COMPLETED,
+                        InterviewEvaluationStatus.COMPLETED,
+                        EVALUATION_ID
+                );
+
+        stubReadableSession(session);
+
+        var firstAnswer =
+                stubQuestionContext(
+                        InterviewType.ROLE_BASED,
+                        true
+                );
+
+        firstAnswer.setAnswerText("");
+
+        stubStoredEvaluation(
+                createStoredEvaluation(session)
+        );
+
+        var response = retrieveEvaluation();
+
+        assertNotNull(response.report());
+
+        var question =
+                response.report()
+                        .questionByQuestionReview()
+                        .questions()
+                        .stream()
+                        .filter(review ->
+                                FIRST_QUESTION_ID.equals(
+                                        review.questionId()
+                                )
+                        )
+                        .findFirst()
+                        .orElseThrow();
+
+        assertEquals("", question.answerText());
+
+        var json = JsonMapper.builder()
+                .build()
+                .writeValueAsString(response);
+
+        assertTrue(
+                json.contains("\"answerText\":\"\"")
+        );
+
+        verifyNoInteractions(
+                interviewAnalysisClientProvider,
+                interviewAnalysisClient,
+                transactionManager
+        );
+    }
+
+    @Test
+    void shouldRejectAiEvaluationThatOmitsEmptyAnswer() {
+
+        stubNewEvaluation(
+                InterviewType.ROLE_BASED,
+                InterviewEvaluationStatus.NOT_STARTED
+        );
+
+        var firstAnswer =
+                stubQuestionContext(
+                        InterviewType.ROLE_BASED,
+                        true
+                );
+
+        firstAnswer.setAnswerText("");
+
+        when(
+                interviewAnalysisClient.analyzeRoleBased(
+                        createRoleBasedRequest()
+                )
+        ).thenReturn(
+                createAnalysisResponse(SECOND_QUESTION_ID)
+        );
+
+        when(
+                interviewSessionRepository
+                        .markInterviewEvaluationFailed(
+                                eq(SESSION_ID),
+                                eq(CANDIDATE_ID),
+                                any(String.class),
+                                any(Instant.class)
+                        )
+        ).thenReturn(1);
+
+        assertFailure(
+                InterviewSessionException.Code
+                        .INTERVIEW_ANALYSIS_REQUEST_FAILED
+        );
+
+        verify(interviewEvaluationRepository, never())
+                .insert(any(InterviewEvaluationDocument.class));
+
+        verifyNoCompletionUpdate();
     }
 
 }
