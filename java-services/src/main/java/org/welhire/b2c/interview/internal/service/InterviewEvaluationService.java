@@ -1200,11 +1200,8 @@ public class InterviewEvaluationService {
     }
 
     private void validateMainAnswer(
-
             InterviewSession session,
-
             InterviewAnswerDocument answer,
-
             Map<String, InterviewQuestionsDocument.Question> questionMap
     ) {
 
@@ -1217,7 +1214,7 @@ public class InterviewEvaluationService {
                 || !session.candidateId().equals(
                 answer.getCandidateId()
         )
-                || !hasText(answer.getAnswerText())
+                || answer.getAnswerText() == null
                 || answer.getSubmittedAt() == null) {
 
             throw persistenceFailure(
@@ -1256,7 +1253,7 @@ public class InterviewEvaluationService {
 
             if (followUp == null
                     || !hasText(followUp.getQuestion())
-                    || !hasText(followUp.getAnswerText())
+                    || followUp.getAnswerText() == null
                     || followUp.getSubmittedAt() == null) {
 
                 throw persistenceFailure(
@@ -1269,7 +1266,7 @@ public class InterviewEvaluationService {
          * Do not reject an old decisionAttemptId on an
          * already completed main question.
          *
-         * Batch 7B intentionally retains historical decision
+         *  intentionally retains historical decision
          * claims after AI advances to another main question.
          */
     }

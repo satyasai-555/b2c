@@ -51,7 +51,7 @@ export function validateReport(r: InterviewEvaluationReport, total: number | nul
     const ids = new Set<string>();
     for (const q of review.questions) {
         if (!q || !isObjectId(q.questionId) || ids.has(q.questionId) || !["TECHNICAL_SKILL", "SOFT_SKILL", "BEHAVIORAL_COMPETENCY"].includes(q.category)
-            || !strings(q.skills) || !nonBlank(q.question) || !nonBlank(q.answerText) || !score(q.score)
+            || !strings(q.skills) || !nonBlank(q.question) || typeof q.answerText !== "string" || !score(q.score)
             || !optionalText(q.benchmarkIdealAnswer) || !optionalText(q.commonMistake) || !optionalStrings(q.keyCriterionChecklistMapped) || !optionalStrings(q.conceptsMissed)) throw new Error("Invalid question review.");
         ids.add(q.questionId);
     }

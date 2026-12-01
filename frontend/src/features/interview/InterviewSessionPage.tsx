@@ -233,7 +233,7 @@ function Execution({ id, subject }: { id: string; subject: string }) {
             {captureSettled(recording.phase) && !uploadState.busy && !busy && <Link className="inline-block rounded-xl bg-[#534db6] px-5 py-3 font-semibold text-white" to={evaluationUrl(id)} onClick={event => {
               if (request.current || upload.state.busy || (!uploadsVerified(upload.state) && recording.phase !== "ready" && !window.confirm("Recording verification is not confirmed. Continue to evaluation? Any recordings still in this browser will be lost."))) event.preventDefault();
             }}>Continue to evaluation</Link>}</div>}
-          {checked && progress?.allQuestionsAnswered && <div className="rounded-xl bg-emerald-50 p-5"><h3 className="text-lg font-bold">All interview questions answered</h3><p className="mt-2 text-sm">The backend has confirmed the end of questions. Complete your interview after recording finalization.</p><button type="button" className={`${button} mt-4`} disabled={!completable} onClick={() => void complete()}>Complete interview</button></div>}
+          {checked && progress?.allQuestionsAnswered && <div className="rounded-xl bg-emerald-50 p-5"><h3 className="text-lg font-bold">All interview questions completed</h3><p className="mt-2 text-sm">The backend has confirmed the end of questions. Complete your interview after recording finalization.</p><button type="button" className={`${button} mt-4`} disabled={!completable} onClick={() => void complete()}>Complete interview</button></div>}
           {checked && active && !allowed && !progress?.allQuestionsAnswered && <p role="status" className="my-4 text-sm">This interview was not opened through a fresh Ready-screen handoff, or its state has changed. Automatic resumption is disabled. You may check its status or terminate it explicitly.</p>}
           {checked && active && progress?.nextQuestionDecisionPending && <p role="status" className="my-4 text-sm">The next question is being determined. Check status manually; do not submit again.</p>}
           {unresolved && !busy && !progress?.allQuestionsAnswered && <p role="alert" className="my-4 text-sm">The previous submission is not confirmed. Check status to see whether the backend advanced. If it remains unchanged, do not resend; contact support or explicitly terminate the interview.</p>}
@@ -254,7 +254,7 @@ function Execution({ id, subject }: { id: string; subject: string }) {
         <aside className={panel}>
           <h2 className="text-xl font-bold">Progress</h2>
           <p className="mt-4 text-sm">{checked ? status ?? "Unavailable" : "Checking required"}</p>
-          {checked && progress && <><p className="mt-3 text-sm">{progress.answeredQuestions} of {progress.totalQuestions} main questions answered</p><progress aria-label="Main questions answered" className="mt-2 w-full" value={progress.answeredQuestions} max={progress.totalQuestions} /></>}
+          {checked && progress && <><p className="mt-3 text-sm">{progress.answeredQuestions} of {progress.totalQuestions} main questions completed</p><progress aria-label="Main questions answered" className="mt-2 w-full" value={progress.answeredQuestions} max={progress.totalQuestions} /></>}
           <button type="button" className={`${secondary} mt-6 inline-flex items-center gap-2`} disabled={!terminable} onClick={() => setConfirmEnd(true)}><LogOut size={18} aria-hidden="true" /> End interview</button>
         </aside>
       </div>
