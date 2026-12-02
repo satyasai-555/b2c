@@ -44,7 +44,6 @@ export default function InterviewSetupPage(dependencies: InterviewSetupDependenc
 
 function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies) {
   const navigate = useNavigate();
-  const { user } = useCandidateSession();
 
   // Interview mode
   const [mode, setMode] = useState<InterviewMode>("role");
@@ -182,18 +181,6 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
   const canContinue = request !== null && !busy && !creationUncertain &&
       !(mode === "role" ? roleLoading : jdLoading) &&
       !(mode === "role" ? roleError : jdError || jdDirty || jdNeedsRefresh);
-
-  // Candidate information
-  const displayName = user?.name || "Guest";
-
-  const initials =
-      user?.initials ||
-      displayName
-          .split(/\s+/)
-          .map((part) => part[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase();
 
   function changeMode(nextMode: InterviewMode) {
     if (createRequest.current || jdRequest.current || creationUncertain) return;
@@ -364,9 +351,6 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
       <div className="min-h-screen bg-white text-[#202052]">
         <InterviewNavigationGuard active={busy || creationUncertain || jdDirty || jdNeedsRefresh} allow={allowedNavigation} />
         <InterviewHeader
-            candidateName={displayName}
-            initials={initials}
-            backTo="/"
             onRefer={() => navigate("/refer")}
         />
 

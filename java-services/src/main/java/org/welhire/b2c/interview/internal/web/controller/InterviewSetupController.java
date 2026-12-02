@@ -29,7 +29,7 @@ public class InterviewSetupController {
 
         log.info("Received role skills recommendation request");
 
-        candidateAccess.requireCandidateSubject();
+        candidateAccess.requireCandidateId();
 
         log.debug("Authenticated candidate access verified");
 
