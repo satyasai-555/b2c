@@ -16,7 +16,9 @@ export default function AuthenticatedLandingPage() {
   const quickActions = [{ Icon: FileText, title: "Analyze My CV", description: "Get an AI-powered CV score and insights." }, { Icon: Play, title: "Start AI Interview", description: "Practice with role-based interview questions." }, { Icon: Target, title: "Skill Gap Analysis", description: "Identify gaps and get learning suggestions." }];
   const action = (title: string) => {
     if (title === "Analyze My CV") navigate("/cv-analysis");
-    else if (title === "Practice an Interview") navigate("/interview/setup");
+    else if (title === "Practice an Interview" || title === "Start AI Interview") {
+      navigate("/interview/setup");
+    }
     else if (title === "Refer & earn") navigate("/refer");
   };
 
