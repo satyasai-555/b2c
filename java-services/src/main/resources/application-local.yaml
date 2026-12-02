@@ -66,7 +66,9 @@ integrations:
 
   #Local Candidate ID mocking
   candidate:
-    mock-enabled: ${CANDIDATE_IDENTITY_MOCK_ENABLED:true}
+    base-url: ${NODE_CANDIDATE_BASE_URL:http://localhost:9002}
+    mock-enabled: ${CANDIDATE_IDENTITY_MOCK_ENABLED:false}
+    mock-cv-id: ${CANDIDATE_IDENTITY_MOCK_CV_ID:}
 
 
 logging:
