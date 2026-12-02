@@ -23,7 +23,8 @@ export type Candidate = {
 export type CandidateAggregate = {
   candidate: Candidate;
   cvs: unknown[];
-  interviews: unknown[];
+  /** Optional legacy display data; lifecycle operations use the Java interview client. */
+  interviews?: unknown[];
 };
 export type ReferralAggregate = {
   credits: number;
@@ -44,13 +45,6 @@ export type AuthResult = {
   candidate: Candidate;
 };
 export type KeycloakSession = { candidate: Candidate; subject?: string };
-export type Interview = {
-  id: string;
-  status: string;
-  blobName: string | null;
-  contentType: string | null;
-  fileSizeBytes: number | null;
-};
 
 const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
@@ -139,35 +133,4 @@ export const candidateApi = {
       method: "PUT",
       body: JSON.stringify({ cvId }),
     }),
-  createInterview: (payload: {
-    role: string;
-    configuration?: Record<string, unknown>;
-  }) =>
-    request<Interview>("/api/v1/candidates/me/interviews", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-  getInterviewUploadUrl: (interviewId: string, contentType: string) =>
-    request<{
-      uploadUrl: string;
-      blobName: string;
-      expiry: string;
-      contentType: string;
-    }>(`/api/v1/candidates/me/interviews/${interviewId}/upload-url`, {
-      method: "POST",
-      body: JSON.stringify({ contentType }),
-    }),
-  completeInterviewUpload: (
-    interviewId: string,
-    payload: {
-      blobName: string;
-      contentType: string;
-      fileSizeBytes: number;
-      durationSeconds?: number;
-    },
-  ) =>
-    request<Interview>(
-      `/api/v1/candidates/me/interviews/${interviewId}/upload-complete`,
-      { method: "POST", body: JSON.stringify(payload) },
-    ),
 };

@@ -1,7 +1,31 @@
+.interview-report .report-canvas > .report-grid:first-of-type dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+}
+.interview-report .report-canvas > .report-grid:first-of-type dl > div {
+  margin-top: 0;
+}
+.interview-report .report-question {
+  border-radius: 16px;
+  overflow: hidden;
+}
+.interview-report .report-question h3 > button {
+  border-radius: 0;
+  padding: 22px;
+}
+.interview-report button:focus-visible,
+.interview-report a:focus-visible,
+.interview-report select:focus-visible {
+  outline: 2px solid #6155ff;
+  outline-offset: 3px;
+}
 @media print {
   @page { size: A4; margin: 12mm; }
   .interview-report { color: #1e1b55 !important; background: white !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .interview-report .wrap { max-width: none !important; padding: 0 !important; }
+  .interview-report .report-canvas { max-width: none !important; padding: 0 !important; }
   .interview-report .report-no-print { display: none !important; }
   .interview-report .report-answer-content[hidden] { display: block !important; }
   .interview-report .report-grid { display: block !important; }

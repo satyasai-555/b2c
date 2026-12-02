@@ -1,5 +1,5 @@
 import { MongoClient, ObjectId } from "mongodb";
-import type { Candidate, CvRecord, InterviewRecord } from "../domain/types.js";
+import type { Candidate, CvRecord } from "../domain/types.js";
 
 export class CandidateDb {
   private client?: MongoClient;
@@ -23,7 +23,6 @@ export class CandidateDb {
     return { ...value, id: _id.toHexString() } as Candidate;
   }
   private readonly cvs = new Map<string, CvRecord>();
-  private readonly interviews = new Map<string, InterviewRecord>();
   findCandidateByEmail(email: string) { return this.find({ email: email.toLowerCase() }); }
   findCandidateById(id: string) { return /^[0-9a-f]{24}$/.test(id) ? this.find({ _id: new ObjectId(id) }) : Promise.resolve(null); }
   findCandidateBySubject(subject: string) { return this.find({ keycloakSubject: subject }); }
@@ -41,7 +40,5 @@ export class CandidateDb {
   }
   saveCv(value: CvRecord) { this.cvs.set(value.id, value); return Promise.resolve(value); }
   listCvs(id: string) { return Promise.resolve([...this.cvs.values()].filter((item) => item.candidateId === id)); }
-  saveInterview(value: InterviewRecord) { this.interviews.set(value.id, value); return Promise.resolve(value); }
-  listInterviews(id: string) { return Promise.resolve([...this.interviews.values()].filter((item) => item.candidateId === id)); }
 }
 export const db = new CandidateDb();

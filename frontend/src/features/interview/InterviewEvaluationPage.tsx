@@ -26,6 +26,7 @@ function Evaluation({ id, subject }: { id: string; subject: string }) {
     const [busy, setBusy] = useState<"read" | "generate" | null>("read");
     const [error, setError] = useState("");
     const request = useRef<AbortController | null>(null);
+    const automaticGeneration = useRef(false);
     const check = useCallback(async () => {
         if (request.current) return;
         const c = new AbortController(); request.current = c; setBusy("read"); setError(""); setValue(null);
@@ -49,6 +50,13 @@ function Evaluation({ id, subject }: { id: string; subject: string }) {
             if (!c.signal.aborted) setError(`${safeInterviewError(cause)} Check evaluation status before taking another action.`);
         } finally { if (request.current === c) { request.current = null; setBusy(null); } }
     }
+    useEffect(() => {
+        if (value?.session.status === "COMPLETED" && value.session.interviewEvaluationStatus === "NOT_STARTED"
+            && !busy && !error && !automaticGeneration.current) {
+            automaticGeneration.current = true;
+            void generate();
+        }
+    }, [value, busy, error]);
     const action = evaluationAction(value);
     const status = value?.session.interviewEvaluationStatus;
     const completed = value?.session.status === "COMPLETED";

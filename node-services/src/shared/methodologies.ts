@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import type {
-  CompleteInterviewPayload,
   CvRecord,
   AssociateCvPayload,
-  InterviewRecord,
   SaveAnswersPayload,
-  StartInterviewPayload,
   UploadCvPayload,
   UpsertCandidatePayload,
 } from "./domain/types.js";
@@ -83,44 +80,11 @@ export class CandidateMethods {
   saveAnswers(id: string, payload: SaveAnswersPayload) {
     return this.updateCandidate(id, payload);
   }
-  async startInterview(candidateId: string, payload: StartInterviewPayload) {
-    await this.require(candidateId);
-    const interview: InterviewRecord = {
-      id: randomUUID(),
-      candidateId,
-      role: payload.role,
-      status: "started",
-      answers: [],
-      score: null,
-      startedAt: now(),
-      completedAt: null,
-    };
-    return this.db.saveInterview(interview);
-  }
-  async completeInterview(
-    candidateId: string,
-    interviewId: string,
-    payload: CompleteInterviewPayload,
-  ) {
-    await this.require(candidateId);
-    const old = (await this.db.listInterviews(candidateId)).find(
-      (x) => x.id === interviewId,
-    );
-    if (!old) throw new Error("Interview not found");
-    return this.db.saveInterview({
-      ...old,
-      status: "completed",
-      answers: payload.answers,
-      score: payload.answers.length ? 65 : null,
-      completedAt: now(),
-    });
-  }
   async getCandidate(id: string) {
     const candidate = await this.require(id);
     return {
       candidate,
       cvs: await this.db.listCvs(id),
-      interviews: await this.db.listInterviews(id),
     };
   }
   async getCandidateBySubject(subject: string) {

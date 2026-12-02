@@ -27,16 +27,6 @@ export type CvRecord = {
   uploadedAt: string;
 };
 
-export type InterviewRecord = {
-  id: string;
-  candidateId: string;
-  role: string;
-  status: "started" | "completed";
-  answers: Array<{ question: string; text: string }>;
-  score: number | null;
-  startedAt: string;
-  completedAt: string | null;
-};
 
 
 export type RequestOtpPayload = { email: string; guestSessionId: string };
@@ -45,5 +35,3 @@ export type UpsertCandidatePayload = { name?: string; role?: string; experience?
 export type UploadCvPayload = { fileName: string; fileSize?: number; mimeType?: string };
 export type AssociateCvPayload = { cvId: string };
 export type SaveAnswersPayload = { role: string; experience: string; location: string };
-export type StartInterviewPayload = { role: string };
-export type CompleteInterviewPayload = { answers: Array<{ question: string; text: string }> };

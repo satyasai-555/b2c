@@ -34,9 +34,9 @@ export async function getValidAccessToken(): Promise<string> {
   try {
     await keycloak.updateToken(30);
   } catch {
-    throw new Error(
-        "Unable to refresh access token. Please sign in again."
-    );
+    if (!keycloak.authenticated || !keycloak.token || keycloak.isTokenExpired(0)) {
+      throw new Error("Unable to refresh access token. Please sign in again.");
+    }
   }
 
   if (!keycloak.authenticated || !keycloak.token) {
