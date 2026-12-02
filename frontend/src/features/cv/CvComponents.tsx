@@ -1,4 +1,4 @@
-import { type DragEvent, type RefObject } from "react";
+import type { DragEvent, RefObject } from "react";
 import type {UploadPhase} from "./CvAnalysisContext.tsx";
 
 export const steps = [

@@ -11,6 +11,7 @@ import type { Route } from "./+types/root";
 import "./app.css";
 import { CvAnalysisProvider } from "../features/cv/CvAnalysisContext";
 import { KeycloakProvider } from "../components/auth/KeycloakProvider";
+import { CandidateSessionProvider } from "../hooks/useCandidateSession";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -44,7 +45,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <KeycloakProvider><CvAnalysisProvider><Outlet /></CvAnalysisProvider></KeycloakProvider>;
+  return <KeycloakProvider><CandidateSessionProvider><CvAnalysisProvider><Outlet /></CvAnalysisProvider></CandidateSessionProvider></KeycloakProvider>;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

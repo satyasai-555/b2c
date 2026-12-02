@@ -13,6 +13,10 @@ export type Candidate = {
   role: string | null;
   experience: string | null;
   location: string | null;
+  currentCvId?: string | null;
+  targetRole?: string ;
+  minExperience?: number ;
+  maxExperience?: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -56,26 +60,14 @@ export const setAccessTokenProvider = (provider: () => string | undefined) => {
   accessToken = provider;
 };
 let appToken: string | undefined;
-const getStoredToken = () => {
-  if (typeof window === "undefined") return undefined;
-  try {
-    const user = JSON.parse(
-      window.localStorage.getItem("welhire-demo-user") || "null",
-    ) as { token?: string } | null;
-    return user?.token;
-  } catch {
-    return undefined;
-  }
-};
-
 async function request<T>(path: string, init: RequestInit = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      ...(accessToken?.() || appToken || getStoredToken()
+      ...(accessToken?.() || appToken
         ? {
-            Authorization: `Bearer ${accessToken?.() || appToken || getStoredToken()}`,
+            Authorization: `Bearer ${accessToken?.() || appToken}`,
           }
         : {}),
       ...init.headers,
@@ -117,37 +109,35 @@ export const candidateApi = {
       method: "POST",
       body: JSON.stringify({ guestSessionId }),
     }),
-  getCandidate: (candidateId: string) =>
+  getCandidate: () =>
     request<CandidateAggregate>("/api/v1/candidates/me", {
-      headers: { "x-candidate-id": candidateId },
     }),
-  getReferrals: (candidateId: string) =>
+  getReferrals: () =>
     request<ReferralAggregate>("/api/v1/candidates/me/referrals", {
-      headers: { "x-candidate-id": candidateId },
     }),
-  updateCandidate: (candidateId: string, payload: Record<string, string>) =>
+  updateCandidate: (payload: Record<string, string>) =>
     request<Candidate>("/api/v1/candidates/me", {
       method: "PATCH",
-      headers: { "x-candidate-id": candidateId },
       body: JSON.stringify(payload),
     }),
   saveAnswers: (
-    candidateId: string,
     payload: { role: string; experience: string; location: string },
   ) =>
     request<Candidate>("/api/v1/candidates/me/answers", {
       method: "PUT",
-      headers: { "x-candidate-id": candidateId },
       body: JSON.stringify(payload),
     }),
   uploadCv: (
-    candidateId: string,
     payload: { fileName: string; fileSize?: number; mimeType?: string },
   ) =>
     request<unknown>("/api/v1/candidates/me/cv", {
       method: "POST",
-      headers: { "x-candidate-id": candidateId },
       body: JSON.stringify(payload),
+    }),
+  associateCv: (cvId: string) =>
+    request<Candidate>("/api/v1/candidates/me/cv/association", {
+      method: "PUT",
+      body: JSON.stringify({ cvId }),
     }),
   createInterview: (payload: {
     role: string;

@@ -14,7 +14,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!storedUser?.candidateId) return;
     setLoading(true);
-    candidateApi.getCandidate(storedUser.candidateId).then(setAggregate).catch(() => setAggregate(null)).finally(() => setLoading(false));
+    candidateApi.getCandidate().then(setAggregate).catch(() => setAggregate(null)).finally(() => setLoading(false));
   }, [storedUser?.candidateId]);
   const apiCandidate = aggregate?.candidate;
   const apiCv = aggregate?.cvs?.[aggregate.cvs.length - 1] as { fileName?: string } | undefined;

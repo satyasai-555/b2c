@@ -25,7 +25,7 @@ export default function ReferralPageDynamic() {
   useEffect(() => {
     if (user?.candidateId)
       candidateApi
-        .getReferrals(user.candidateId)
+        .getReferrals()
         .then(setReferral)
         .catch(() => setReferral(null));
   }, [user?.candidateId]);

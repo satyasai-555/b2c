@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { isCompactJwt } from "../modules/auth/keycloak.js";
 
 const JAVA_SERVICE_URL = process.env.JAVA_SERVICE_URL?.replace(/\/+$/, "");
 const PROXY_PREFIXES = ["/v1/csrf", "/v1/cv-uploads", "/v1/interview", "/v1/interview-setups", "/v1/jds"];
@@ -18,6 +19,13 @@ export const javaBffRoutes = () => {
     if (!isProxyPath(request.path)) { next(); return; }
     try {
       if (!JAVA_SERVICE_URL) throw new Error("JAVA_SERVICE_URL is not configured");
+      // Keep the authenticated user's Keycloak access token on the
+      // Node -> Java hop. The token is deliberately not replaced with a
+      // service-account token: Java uses the user's identity and roles.
+      // Java remains responsible for signature, issuer, audience, expiry,
+      // and role validation.
+      const authorization = request.header("authorization");
+      if (!isCompactJwt(authorization)) throw new Error("Authentication required");
       const headers = new Headers();
       for (const name of ["authorization", "cookie", "content-type", "x-csrf-token", "x-xsrf-token", "accept"]) {
         const value = request.header(name);
