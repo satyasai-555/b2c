@@ -24,8 +24,6 @@ import {useKeycloak} from "../../components/auth/KeycloakProvider";
 import {interviewApiClient} from "../../services/interviewApiClient";
 import {keycloak} from "../../services/keycloak";
 import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
-import SessionLeaseNotice from "./safety/SessionLeaseNotice";
-import {useSessionLease} from "./safety/useSessionLease";
 import {prepareExecutionHandoff} from "./executionHandoff";
 import {canStart, questionCountLabel, readSessionId, sessionUrl, startAction, verifiedStart} from "./readySession";
 import {safeInterviewError, useReadySession} from "./useReadySession";
@@ -59,15 +57,19 @@ function ReadyContent({id}: { id: string }) {
     const [needsStatusCheck, setNeedsStatusCheck] = useState(false);
     const request = useRef<AbortController | null>(null);
     const allowedNavigation = useRef<string | null>(null);
-    const lease = useSessionLease(id);
     useEffect(() => () => request.current?.abort(), []);
     const testing = microphone.status === "testing";
     const requesting = microphone.status === "requesting";
-    const eligible = lease.status === "held" && canStart(session?.status, testing && microphone.signalDetected,
-        camera.status === "testing", starting || loading, needsStatusCheck);
+    const eligible = canStart(
+        session?.status,
+        testing && microphone.signalDetected,
+        camera.status === "testing",
+        starting || loading,
+        needsStatusCheck
+    );
 
     async function handleStart() {
-        if (!eligible || request.current || !lease.held()) return;
+        if (!eligible || request.current) return;
         const subject = keycloak.tokenParsed?.sub;
         if (!subject) {
             setStartError("Candidate authentication is unavailable.");
@@ -85,7 +87,6 @@ function ReadyContent({id}: { id: string }) {
             microphone.stop();
             camera.stop();
             // Wait until the Ready lease is released before the execution route requests it.
-            await lease.release();
             if (controller.signal.aborted || keycloak.tokenParsed?.sub !== subject) return;
             prepareExecutionHandoff(subject, id, result, micId, camId);
             const destination = sessionUrl(id);
@@ -126,10 +127,6 @@ function ReadyContent({id}: { id: string }) {
             <InterviewHeader/>
 
             <main className="wrap py-10 sm:py-12">
-                <SessionLeaseNotice status={lease.status} retry={() => {
-                    setNeedsStatusCheck(true);
-                    lease.retry();
-                }}/>
                 <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">

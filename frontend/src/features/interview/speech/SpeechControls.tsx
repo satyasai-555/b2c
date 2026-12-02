@@ -77,7 +77,7 @@ export default function SpeechControls({ sessionId, question, acquireMicrophone,
                 try { recognizer.close(); } catch { /* cleanup only */ }
                 try { close?.(); } catch { /* cleanup only */ }
             };
-            const fail = () => finish(operation, "Speech recognition stopped. Review your answer and start again or type the remaining text.");
+            const fail = () => finish(operation, "Speech recognition stopped. Start speaking again to continue your answer.");
             const schedule = (value: SpeechTokenResponse) => {
                 if (!gate.current.owns(operation) || stopping) return;
                 timer = setTimeout(async () => {
@@ -113,7 +113,7 @@ export default function SpeechControls({ sessionId, question, acquireMicrophone,
             await withDeadline(new Promise<void>((resolve, reject) => recognizer.startContinuousRecognitionAsync(resolve, () => reject(new Error("Start failed.")))), operation.signal, REQUEST_TIMEOUT);
             if (!gate.current.owns(operation)) return;
             setMode("listening"); schedule(credentials);
-        } catch { finish(operation, "Unable to start speech recognition. Check microphone permissions or type your answer."); }
+        } catch { finish(operation, "Unable to start speech recognition. Check microphone permissions and retry."); }
     }
 
     async function play() {
@@ -167,7 +167,7 @@ export default function SpeechControls({ sessionId, question, acquireMicrophone,
             <button type="button" className={control} disabled={mode !== "idle"} onClick={() => void listen()}>Start speaking</button>
             {mode !== "idle" && <button type="button" className={control} disabled={mode === "stopping"} onClick={stop}>{mode === "listening" ? "Stop speaking" : "Cancel speech"}</button>}
         </div>
-        <p className="text-xs" role="status">{mode === "listening" ? "Listening…" : mode === "starting" ? "Connecting to Azure Speech…" : mode === "stopping" ? "Finishing transcription…" : mode === "playing" ? "Reading question…" : "Speak or type your answer. Review the transcript before submitting."}</p>
+        <p className="text-xs" role="status">{mode === "listening" ? "Listening…" : mode === "starting" ? "Connecting to Azure Speech…" : mode === "stopping" ? "Finishing transcription…" : mode === "playing" ? "Reading question…" : "Select Start speaking and answer aloud. Review the transcript before submitting."}</p>
         {partial && <p className="break-words text-sm text-slate-600">{partial}</p>}
         {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
     </div>;
