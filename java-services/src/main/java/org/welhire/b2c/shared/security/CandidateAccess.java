@@ -1,6 +1,13 @@
 package org.welhire.b2c.shared.security;
 
 import lombok.extern.slf4j.Slf4j;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.env.Environment;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
@@ -14,8 +21,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 @NamedInterface("security")
 public class CandidateAccess {
+
+    private final Environment environment;
 
     private static final String CANDIDATE_AUTHORITY =
             "ROLE_CANDIDATE";
@@ -78,15 +88,39 @@ public class CandidateAccess {
     }
 
     public String requireCandidateId() {
+        String subject = requireCandidateSubject();
 
-        requireCandidateSubject();
+        String[] profiles = environment.getActiveProfiles();
+        boolean localOnly = profiles.length == 1 && "local".equals(profiles[0]);
+        boolean mockEnabled = environment.getProperty(
+                "integrations.candidate.mock-enabled", Boolean.class, false);
 
-        // TODO: Integrate trusted internal candidate ID resolution
-        // once candidate management integration is completed.
+        if (localOnly && mockEnabled) {
+            JwtAuthenticationToken authentication = (JwtAuthenticationToken)
+                    SecurityContextHolder.getContext().getAuthentication();
+            assert authentication != null;
+            String issuer = authentication.getToken().getClaimAsString("iss");
+            if (issuer == null || issuer.isBlank()) {
+                throw new InsufficientAuthenticationException("Invalid candidate issuer");
+            }
+            return localCandidateId(issuer, subject);
+        }
 
+        // Real Node identity resolution will be implemented once its contract is confirmed.
         throw new ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "Candidate identity resolution is unavailable"
         );
+    }
+
+    private static String localCandidateId(String issuer, String subject) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(
+                    ("welhire-local-candidate:" + issuer.length() + ":" + issuer + subject)
+                            .getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 12);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 unavailable", exception);
+        }
     }
 }
