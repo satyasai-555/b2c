@@ -38,8 +38,8 @@ public class InterviewSessionController {
             @Valid @RequestBody InterviewSessionRequestDto request
     ) {
 
-        String candidateId =
-                candidateAccess.requireCandidateId();
+        String candidateId = candidateAccess.requireCandidateIdForCv(request.cvId());
+
 
         log.info(
                 "Interview session creation request accepted. " +

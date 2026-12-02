@@ -90,9 +90,6 @@ public class InterviewSessionService {
                     selectedSkills.size()
             );
 
-            // TODO: Integrate candidate-CV ownership verification
-            // once the Node.js candidate integration is available.
-
             if (request.interviewType() == InterviewType.JD_BASED) {
 
                 validateJdOwnership(candidateId, request.jdId());
