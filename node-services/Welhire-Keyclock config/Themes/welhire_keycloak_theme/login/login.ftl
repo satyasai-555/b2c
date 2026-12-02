@@ -1,5 +1,4 @@
 <#import "template.ftl" as layout>
-<#import "passkeys.ftl" as passkeys>
 <@layout.registrationLayout displayMessage=false displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
     <#if section = "header">
         <span class="sr-only">${realm.displayName!realm.name}</span>
@@ -149,7 +148,6 @@
                                 Protected by WelHire IAM
                             </div>
 
-                            <@passkeys.conditionalUIData />
                         </div>
                     </div>
                 </section>

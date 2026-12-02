@@ -29,13 +29,21 @@ export function KeycloakProvider({ children }: { children: React.ReactNode }) {
             refresh(n => n + 1);
         };
         const invalidate = () => { if (mounted) { setUsable(false); refresh(n => n + 1); } };
+        const refreshToken = () => {
+            if (!mounted || !keycloak.authenticated) return;
+            void keycloak.updateToken(30)
+                .then(() => { if (mounted) sync(); })
+                .catch(() => { if (mounted) invalidate(); });
+        };
         // The provider is the sole owner of these SDK lifecycle callbacks.
         keycloak.onAuthSuccess = sync;
         keycloak.onAuthRefreshSuccess = sync;
         keycloak.onAuthLogout = invalidate;
         keycloak.onAuthError = invalidate;
         keycloak.onAuthRefreshError = invalidate;
-        keycloak.onTokenExpired = invalidate;
+        // An expired access token is expected. Refresh it first; only a
+        // failed refresh means that the Keycloak session is no longer valid.
+        keycloak.onTokenExpired = refreshToken;
         setAccessTokenProvider(() => keycloak.token);
         void initKeycloak().then(sync).catch(invalidate).finally(() => { if (mounted) setReady(true); });
         const timer = window.setInterval(() => {

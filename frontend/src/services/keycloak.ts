@@ -11,7 +11,11 @@ export const keycloak = new Keycloak({
 
 let initialized: Promise<boolean> | undefined;
 export function initKeycloak() {
-  initialized ??= keycloak.init({ onLoad: "check-sso", pkceMethod: "S256", checkLoginIframe: false });
+  initialized ??= keycloak.init({
+    onLoad: "check-sso",
+    pkceMethod: "S256",
+    checkLoginIframe: false,
+  });
   return initialized;
 }
 

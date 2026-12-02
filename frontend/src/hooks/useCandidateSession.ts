@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useKeycloak } from "../components/auth/KeycloakProvider";
 import { keycloak } from "../services/keycloak";
+import { candidateApi, type Candidate } from "../services/candidateApi";
 
-export type CandidateSessionUser = { email: string; name: string; initials: string; candidateId?: string; token?: string };
-const USER_KEY = "welhire-demo-user";
+export type CandidateSessionUser = { email: string; name: string; initials: string; candidateId?: string; currentCvId?: string | null; targetRole?: string | null; minExperience?: number | null; maxExperience?: number | null; token?: string };
 
 export function nameFromEmail(email: string) {
   const localPart = email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
@@ -14,17 +14,7 @@ export function initialsFromName(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "C";
 }
 
-function readUser(): CandidateSessionUser | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const value = JSON.parse(window.localStorage.getItem(USER_KEY) || "null") as Partial<CandidateSessionUser> | null;
-    if (!value?.email) return null;
-    const name = nameFromEmail(value.email);
-    return { ...value, name, initials: initialsFromName(name) } as CandidateSessionUser;
-  } catch { return null; }
-}
-
-export function useCandidateSession() {
+function useCandidateSessionState() {
   const keycloakAuth = useKeycloak();
   const userFromKeycloak = (): CandidateSessionUser | null => {
     if (!keycloak.authenticated) return null;
@@ -34,25 +24,49 @@ export function useCandidateSession() {
     const name = parsed?.name || nameFromEmail(email);
     return { email, name, initials: initialsFromName(name), token: keycloak.token };
   };
-  const [user, setUser] = useState<CandidateSessionUser | null>(() => userFromKeycloak() || readUser());
-  useEffect(() => {
-    const sync = () => setUser(readUser());
-    window.addEventListener("storage", sync);
-    window.addEventListener("welhire-auth-changed", sync);
-    return () => { window.removeEventListener("storage", sync); window.removeEventListener("welhire-auth-changed", sync); };
-  }, []);
+  const [user, setUser] = useState<CandidateSessionUser | null>(null);
+  const pending = useRef<{ subject: string; request: Promise<Candidate> } | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const subject = keycloakAuth.subject;
   useEffect(() => {
     if (!keycloakAuth.ready) return;
-    if (!keycloakAuth.authenticated) {
-      setUser(userFromKeycloak() || readUser());
+    if (!keycloakAuth.authenticated || !subject) {
+      pending.current = null;
+      // Keep the last resolved candidate in memory while Keycloak is
+      // restoring its browser session. Once the provider is ready and the
+      // session is actually unauthenticated, clear it so only an explicit
+      // authenticated Keycloak session can render the account UI.
+      if (keycloakAuth.ready) setUser(null);
+      setSessionError(null);
       return;
     }
-    setUser(userFromKeycloak());
-  }, [keycloakAuth.authenticated, keycloakAuth.ready, keycloakAuth.token]);
+    const base = userFromKeycloak();
+    if (!base) return;
+    let active = true;
+    if (pending.current?.subject !== subject) {
+      setUser(base);
+      setSessionError(null);
+      // Candidate identity and context are server-owned. A fresh guest ID is
+      // only a fallback for first association; an existing Keycloak subject
+      // resolves to the same candidate record on every page load.
+      const request = candidateApi.syncKeycloakSession(crypto.randomUUID()).then(async ({ candidate }) => {
+        // Ignore an obsolete login response after logout or an account switch.
+        if (pending.current?.subject !== subject) return candidate;
+        const aggregate = await candidateApi.getCandidate();
+        return aggregate.candidate;
+      });
+      pending.current = { subject, request };
+    }
+    void pending.current.request.then(candidate => {
+      if (active) setUser({ ...base, candidateId: candidate.id, currentCvId: candidate.currentCvId, targetRole: candidate.targetRole ?? candidate.role, minExperience: candidate.minExperience, maxExperience: candidate.maxExperience });
+    }).catch(error => {
+      if (active) setSessionError(error instanceof Error ? error.message : "Unable to load candidate session");
+    });
+    return () => { active = false; };
+  }, [keycloakAuth.authenticated, keycloakAuth.ready, subject]);
   const saveUser = (nextUser: CandidateSessionUser) => {
     const name = nameFromEmail(nextUser.email);
     const normalized = { ...nextUser, name, initials: initialsFromName(name) };
-    window.localStorage.setItem(USER_KEY, JSON.stringify(normalized));
     setUser(normalized);
     window.dispatchEvent(new Event("welhire-auth-changed"));
   };
@@ -64,13 +78,26 @@ export function useCandidateSession() {
     return nextUser;
   };
   const logout = async () => {
-    window.localStorage.clear();
     setUser(null);
+    pending.current = null;
     window.dispatchEvent(new Event("welhire-auth-changed"));
     if (keycloakAuth.authenticated) await keycloakAuth.logout();
   };
-  const isAuthenticated = keycloakAuth.ready
-    ? keycloakAuth.authenticated
-    : keycloak.authenticated || Boolean(user);
-  return { user, isAuthenticated, saveUser, signIn, logout };
+  // Keycloak is the source of truth. Candidate data enriches the session but
+  // must never keep the application authenticated after explicit logout.
+  const isAuthenticated = keycloakAuth.ready && keycloakAuth.authenticated;
+  return { user: isAuthenticated ? user : null, isAuthenticated, saveUser, signIn, logout, sessionError };
+}
+
+const CandidateSessionContext = createContext<ReturnType<typeof useCandidateSessionState> | null>(null);
+
+export function CandidateSessionProvider({ children }: { children: ReactNode }) {
+  const session = useCandidateSessionState();
+  return createElement(CandidateSessionContext.Provider, { value: session }, children);
+}
+
+export function useCandidateSession() {
+  const session = useContext(CandidateSessionContext);
+  if (!session) throw new Error("useCandidateSession requires CandidateSessionProvider");
+  return session;
 }
