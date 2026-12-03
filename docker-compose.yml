@@ -21,6 +21,7 @@ services:
     ports:
       - "9095:8080"
     volumes:
+      - keycloak-data:/opt/keycloak/data
       - ./infra/keycloak:/opt/keycloak/data/import:ro
     depends_on:
       - mailhog

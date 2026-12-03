@@ -221,13 +221,63 @@ export function createInterviewApi(
     const get = <T>(path: string, signal?: AbortSignal) => request<T>(path, "GET", undefined, signal);
     const post = <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>(path, "POST", body, signal);
 
-    function checkedSetup(payload: InterviewSessionRequest): InterviewSessionRequest {
-        if (!isObjectId(payload?.cvId)
-            || (payload.interviewType === "JD_BASED" ? !isObjectId(payload.jdId)
-                : payload.interviewType !== "ROLE_BASED" || payload.jdId !== null)) {
-            throw new InterviewApiError(0, "INVALID_REQUEST", "Invalid CV or job description ID.");
+    function checkedSetup(
+        payload: InterviewSessionRequest
+    ): InterviewSessionRequest {
+
+        if (!payload) {
+            throw new InterviewApiError(
+                0,
+                "INVALID_REQUEST",
+                "Interview configuration is required."
+            );
         }
-        return payload;
+
+        if (payload.interviewType === "ROLE_BASED") {
+
+            if (payload.jdId !== null) {
+                throw new InterviewApiError(
+                    0,
+                    "INVALID_REQUEST",
+                    "JD ID is not applicable to role-based interviews."
+                );
+            }
+
+            return {
+                interviewType: "ROLE_BASED",
+                jdId: null,
+                targetRole: payload.targetRole,
+                minExperience: payload.minExperience,
+                maxExperience: payload.maxExperience,
+                selectedSkills: payload.selectedSkills
+            };
+        }
+
+        if (payload.interviewType === "JD_BASED") {
+
+            if (!isObjectId(payload.jdId)) {
+                throw new InterviewApiError(
+                    0,
+                    "INVALID_REQUEST",
+                    "Invalid job description ID."
+                );
+            }
+
+            return {
+                interviewType: "JD_BASED",
+                jdId: payload.jdId,
+                targetRole: null,
+                minExperience: null,
+                maxExperience: null,
+                selectedSkills: payload.selectedSkills
+            };
+        }
+
+        throw new InterviewApiError(
+            0,
+            "INVALID_REQUEST",
+            "Invalid interview type."
+        );
     }
     function checkedAnswer(payload: InterviewAnswerRequest): InterviewAnswerRequest {
         if (!isObjectId(payload?.questionId) || !isUuid(payload.answerToken)) {

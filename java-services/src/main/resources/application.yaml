@@ -56,13 +56,20 @@ app:
   #Azure integration config
   storage:
     azure:
-      endpoint: ${B2C_AZURE_STORAGE_ENDPOINT}
-      cv-container: ${B2C_AZURE_CV_CONTAINER}
-      upload-url-lifetime: 10m
+      account-name: ${B2C_AZURE_STORAGE_ACCOUNT_NAME}
+      account-key: ${B2C_AZURE_STORAGE_ACCOUNT_KEY}
+
+      cv-container: ${B2C_AZURE_CV_CONTAINER:test-uploads}
+      cv-public-access: ${B2C_AZURE_CV_PUBLIC_ACCESS:false}
+      upload-url-lifetime: ${B2C_AZURE_CV_UPLOAD_URL_LIFETIME:PT2H}
+
       operation-timeout: 30s
+
       recording-container: ${AZURE_RECORDING_CONTAINER:interview-recordings}
-      recording-upload-url-lifetime: ${AZURE_RECORDING_UPLOAD_URL_LIFETIME:PT30M}
+      recording-public-access: ${AZURE_RECORDING_PUBLIC_ACCESS:false}
+      recording-upload-url-lifetime: ${AZURE_RECORDING_UPLOAD_URL_LIFETIME:PT1H}
       recording-finalization-window: ${AZURE_RECORDING_FINALIZATION_WINDOW:PT30M}
+
       recording-max-audio-bytes: ${AZURE_RECORDING_MAX_AUDIO_BYTES:52428800}
       recording-max-video-bytes: ${AZURE_RECORDING_MAX_VIDEO_BYTES:524288000}
 

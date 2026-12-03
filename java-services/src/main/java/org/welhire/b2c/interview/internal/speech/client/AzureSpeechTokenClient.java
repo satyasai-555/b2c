@@ -11,19 +11,22 @@ import org.welhire.b2c.interview.internal.web.dto.SpeechTokenResponseDto;
 
 import java.net.URI;
 import java.time.Instant;
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 public class AzureSpeechTokenClient {
 
     private static final String SUBSCRIPTION_KEY_HEADER =
             "Ocp-Apim-Subscription-Key";
+
     private static final long TOKEN_VALIDITY_SECONDS = 600;
-    private static final long TOKEN_REFRESH_SECONDS = 480;
+    private static final long TOKEN_REFRESH_SECONDS = 540;
+
     private final RestClient restClient;
     private final URI tokenEndpoint;
     private final String subscriptionKey;
     private final String region;
+
+    private SpeechTokenResponseDto cachedToken;
 
     public AzureSpeechTokenClient(
             RestClient restClient,
@@ -31,26 +34,38 @@ public class AzureSpeechTokenClient {
             String subscriptionKey,
             String region
     ) {
-
         this.restClient = restClient;
         this.tokenEndpoint = tokenEndpoint;
         this.subscriptionKey = subscriptionKey;
         this.region = region;
     }
 
-    public SpeechTokenResponseDto issueToken() {
+    public synchronized SpeechTokenResponseDto issueToken() {
 
-        long startTime = System.nanoTime();
+        if (isCachedTokenValid()) {
+            log.debug(
+                    "Returning cached Azure Speech token. region={}",
+                    region
+            );
+
+            return cachedToken;
+        }
+
+        cachedToken = requestAzureSpeechToken();
+
+        return cachedToken;
+    }
+
+    private boolean isCachedTokenValid() {
+        return cachedToken != null
+                && Instant.now().isBefore(cachedToken.refreshAfter());
+    }
+
+    private SpeechTokenResponseDto requestAzureSpeechToken() {
 
         Instant requestedAt = Instant.now();
 
-        log.info(
-                "Initiating Azure Speech token request. region={}",
-                region
-        );
-
         try {
-
             String token = restClient.post()
                     .uri(tokenEndpoint)
                     .header(
@@ -65,7 +80,6 @@ public class AzureSpeechTokenClient {
                     .body(String.class);
 
             if (token == null || token.isBlank()) {
-
                 throw new InterviewSessionException(
                         InterviewSessionException.Code
                                 .SPEECH_TOKEN_REQUEST_FAILED,
@@ -75,49 +89,29 @@ public class AzureSpeechTokenClient {
 
             SpeechTokenResponseDto response =
                     new SpeechTokenResponseDto(
-
                             token.strip(),
-
                             region,
-
                             requestedAt.plusSeconds(
                                     TOKEN_VALIDITY_SECONDS
                             ),
-
                             requestedAt.plusSeconds(
                                     TOKEN_REFRESH_SECONDS
                             )
                     );
 
             log.info(
-                    "Azure Speech token issued successfully. " +
-                            "region={}, durationMs={}",
-                    region,
-                    elapsedMillis(startTime)
+                    "Azure Speech token generated successfully. region={}",
+                    region
             );
 
             return response;
 
-        } catch (InterviewSessionException exception) {
-
-            log.warn(
-                    "Azure Speech token request failed. " +
-                            "region={}, errorCode={}, durationMs={}",
-                    region,
-                    exception.getCode(),
-                    elapsedMillis(startTime)
-            );
-
-            throw exception;
-
         } catch (ResourceAccessException exception) {
 
             log.error(
-                    "Azure Speech connection failed. " +
-                            "region={}, exceptionType={}, durationMs={}",
+                    "Azure Speech connection failed. region={}, exceptionType={}",
                     region,
-                    exception.getClass().getSimpleName(),
-                    elapsedMillis(startTime)
+                    exception.getClass().getSimpleName()
             );
 
             throw new InterviewSessionException(
@@ -128,11 +122,9 @@ public class AzureSpeechTokenClient {
         } catch (RestClientResponseException exception) {
 
             log.error(
-                    "Azure Speech token request rejected. " +
-                            "region={}, httpStatus={}, durationMs={}",
+                    "Azure Speech token request rejected. region={}, httpStatus={}",
                     region,
-                    exception.getStatusCode().value(),
-                    elapsedMillis(startTime)
+                    exception.getStatusCode().value()
             );
 
             throw new InterviewSessionException(
@@ -144,11 +136,9 @@ public class AzureSpeechTokenClient {
         } catch (RestClientException exception) {
 
             log.error(
-                    "Azure Speech token response processing failed. " +
-                            "region={}, exceptionType={}, durationMs={}",
+                    "Azure Speech token request failed. region={}, exceptionType={}",
                     region,
-                    exception.getClass().getSimpleName(),
-                    elapsedMillis(startTime)
+                    exception.getClass().getSimpleName()
             );
 
             throw new InterviewSessionException(
@@ -157,12 +147,5 @@ public class AzureSpeechTokenClient {
                     "Unable to process Azure Speech token response"
             );
         }
-    }
-
-    private long elapsedMillis(long startTime) {
-
-        return TimeUnit.NANOSECONDS.toMillis(
-                System.nanoTime() - startTime
-        );
     }
 }

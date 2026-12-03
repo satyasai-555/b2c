@@ -365,14 +365,10 @@ class InterviewSpeechServiceTest {
     private SpeechTokenResponseDto createTokenResponse() {
 
         return new SpeechTokenResponseDto(
-
                 "test-authorization-token",
-
                 "centralindia",
-
                 NOW.plusSeconds(600),
-
-                NOW.plusSeconds(480)
+                NOW.plusSeconds(540)
         );
     }
 

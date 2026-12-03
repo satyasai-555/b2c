@@ -8,7 +8,6 @@ export type QuestionCategory =
     | "TECHNICAL_SKILL" | "SOFT_SKILL" | "BEHAVIORAL_COMPETENCY";
 
 export type InterviewSessionRequest = {
-    cvId: string;
     selectedSkills: string[];
 } & (
     | {

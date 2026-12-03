@@ -21,18 +21,12 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URL:http://localhost:9095/realms/welhire}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
           audiences:
             - ${KEYCLOAK_API_AUDIENCE:welhire-api}
-
 app:
   session:
     secure-cookie: false
-
-  storage:
-    azure:
-      connection-string: ${B2C_AZURE_STORAGE_CONNECTION_STRING}
-      allowed-origin: "*"
-
 
 integrations:
   ai:

@@ -12,10 +12,6 @@ import java.util.List;
 public record InterviewSessionRequestDto(
 
         @NotNull
-        @Pattern(regexp = "[0-9a-f]{24}")
-        String cvId,
-
-        @NotNull
         InterviewType interviewType,
 
         @Pattern(regexp = "[0-9a-f]{24}")

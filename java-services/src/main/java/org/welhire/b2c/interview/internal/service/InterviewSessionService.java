@@ -37,16 +37,13 @@ public class InterviewSessionService {
 
     public InterviewSessionResponseDto createSession(
             String candidateId,
+            String cvId,
             InterviewSessionRequestDto request
     ) {
 
         long startTime = System.nanoTime();
 
         String interviewSessionId = new ObjectId().toHexString();
-
-        String cvId = request != null
-                ? request.cvId()
-                : null;
 
         String jdId = request != null
                 ? request.jdId()
@@ -65,6 +62,10 @@ public class InterviewSessionService {
         try {
 
             validateCandidateId(candidateId);
+
+            if (cvId == null || !cvId.matches("[0-9a-f]{24}")) {
+                throw invalidRequest("A valid current CV ID is required");
+            }
 
             if (request == null) {
 
@@ -108,7 +109,7 @@ public class InterviewSessionService {
             InterviewSession session = new InterviewSession(
                     interviewSessionId,
                     candidateId,
-                    request.cvId(),
+                    cvId,
                     request.jdId(),
                     request.interviewType(),
                     request.targetRole() != null
@@ -169,7 +170,7 @@ public class InterviewSessionService {
                             "status={}, durationMs={}",
                     candidateId,
                     interviewSessionId,
-                    request.cvId(),
+                    cvId,
                     request.jdId(),
                     session.interviewType(),
                     session.status(),

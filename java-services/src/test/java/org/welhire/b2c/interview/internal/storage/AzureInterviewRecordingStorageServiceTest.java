@@ -1,17 +1,14 @@
 package org.welhire.b2c.interview.internal.storage;
 
-import org.bson.types.ObjectId;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.Context;
 import com.azure.storage.blob.BlobClient;
 import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobServiceClient;
 import com.azure.storage.blob.models.BlobProperties;
-import com.azure.storage.blob.models.BlobRequestConditions;
-import com.azure.storage.blob.models.BlobType;
-import com.azure.storage.blob.models.UserDelegationKey;
+import com.azure.storage.blob.options.BlobContainerCreateOptions;
 import com.azure.storage.blob.sas.BlobServiceSasSignatureValues;
-import com.azure.storage.blob.specialized.BlobClientBase;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +19,6 @@ import org.welhire.b2c.interview.exceptions.InterviewSessionException;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -36,18 +32,17 @@ class AzureInterviewRecordingStorageServiceTest {
     private static final String CONTAINER =
             "interview-recordings";
 
+    private static final String ISOLATED_CONTAINER =
+            CONTAINER + "-" + INTERVIEW_SESSION_ID;
+
     private static final String OBJECT_KEY =
-            "interviews/" + INTERVIEW_SESSION_ID + "/video";
+            RecordingType.VIDEO.objectName();
 
     private static final String BLOB_URL =
             "https://example.invalid/"
-                    + CONTAINER + "/" + OBJECT_KEY;
-
-    private static final String ETAG =
-            "\"0x8DE123456789ABC\"";
-
-    private static final String SNAPSHOT_ID =
-            "2026-11-28T06:15:00.0000000Z";
+                    + ISOLATED_CONTAINER
+                    + "/"
+                    + OBJECT_KEY;
 
     private static final long SIZE_BYTES = 1000000L;
 
@@ -67,19 +62,10 @@ class AzureInterviewRecordingStorageServiceTest {
     private BlobProperties blobProperties;
 
     @Mock
-    private BlobClientBase snapshotClient;
-
-    @Mock
-    private UserDelegationKey delegationKey;
-
-    @Mock
-    private Response<UserDelegationKey> delegationKeyResponse;
-
-    @Mock
     private Response<BlobProperties> propertiesResponse;
 
     @Mock
-    private Response<BlobClientBase> snapshotResponse;
+    private Response<Boolean> containerCreationResponse;
 
     private AzureInterviewRecordingStorageService storageService;
 
@@ -90,11 +76,12 @@ class AzureInterviewRecordingStorageServiceTest {
                 new AzureInterviewRecordingStorageService(
                         blobServiceClient,
                         CONTAINER,
-                        TIMEOUT
+                        TIMEOUT,
+                        false
                 );
 
         when(blobServiceClient.getBlobContainerClient(
-                CONTAINER
+                ISOLATED_CONTAINER
         )).thenReturn(blobContainerClient);
 
         when(blobContainerClient.getBlobClient(
@@ -106,21 +93,19 @@ class AzureInterviewRecordingStorageServiceTest {
     void shouldGenerateUploadAuthorization() {
 
         Instant expiresAt =
-                Instant.now().plusSeconds(600);
+                Instant.now().plusSeconds(7200);
 
-        when(blobServiceClient.getUserDelegationKeyWithResponse(
-                any(OffsetDateTime.class),
-                any(OffsetDateTime.class),
+        when(blobContainerClient.createIfNotExistsWithResponse(
+                any(BlobContainerCreateOptions.class),
                 eq(TIMEOUT),
                 eq(Context.NONE)
-        )).thenReturn(delegationKeyResponse);
+        )).thenReturn(containerCreationResponse);
 
-        when(delegationKeyResponse.getValue())
-                .thenReturn(delegationKey);
+        when(containerCreationResponse.getValue())
+                .thenReturn(true);
 
-        when(blobClient.generateUserDelegationSas(
-                any(BlobServiceSasSignatureValues.class),
-                eq(delegationKey)
+        when(blobContainerClient.generateSas(
+                any(BlobServiceSasSignatureValues.class)
         )).thenReturn("test-sas");
 
         when(blobClient.getBlobUrl())
@@ -134,6 +119,8 @@ class AzureInterviewRecordingStorageServiceTest {
                         expiresAt
                 );
 
+        assertNotNull(response);
+
         assertEquals(
                 BLOB_URL + "?test-sas",
                 response.uploadUrl()
@@ -144,7 +131,10 @@ class AzureInterviewRecordingStorageServiceTest {
                 response.recordingType()
         );
 
-        assertEquals(expiresAt, response.expiresAt());
+        assertEquals(
+                expiresAt,
+                response.expiresAt()
+        );
 
         assertEquals(
                 "video/webm",
@@ -154,37 +144,38 @@ class AzureInterviewRecordingStorageServiceTest {
         assertFalse(
                 response.toString().contains("test-sas")
         );
+
+        verify(blobContainerClient)
+                .createIfNotExistsWithResponse(
+                        any(BlobContainerCreateOptions.class),
+                        eq(TIMEOUT),
+                        eq(Context.NONE)
+                );
+
+        verify(blobContainerClient).generateSas(
+                any(BlobServiceSasSignatureValues.class)
+        );
+
+        verify(blobContainerClient, never())
+                .setAccessPolicyWithResponse(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()
+                );
     }
 
     @Test
-    void shouldReturnVerifiedSnapshotUrl() {
+    void shouldReturnVerifiedBlobUrl() {
 
         stubProperties();
-
-        when(blobProperties.getBlobType())
-                .thenReturn(BlobType.BLOCK_BLOB);
 
         when(blobProperties.getBlobSize())
                 .thenReturn(SIZE_BYTES);
 
-        when(blobProperties.getETag())
-                .thenReturn(ETAG);
-
         when(blobProperties.getContentType())
                 .thenReturn("video/webm");
-
-        when(blobClient.createSnapshotWithResponse(
-                isNull(),
-                any(BlobRequestConditions.class),
-                eq(TIMEOUT),
-                eq(Context.NONE)
-        )).thenReturn(snapshotResponse);
-
-        when(snapshotResponse.getValue())
-                .thenReturn(snapshotClient);
-
-        when(snapshotClient.getSnapshotId())
-                .thenReturn(SNAPSHOT_ID);
 
         when(blobClient.getBlobUrl())
                 .thenReturn(BLOB_URL);
@@ -194,40 +185,18 @@ class AzureInterviewRecordingStorageServiceTest {
                         INTERVIEW_SESSION_ID,
                         RecordingType.VIDEO,
                         SIZE_BYTES,
-                        ETAG
+                        null
                 );
 
-        assertEquals(
-                BLOB_URL
-                        + "?snapshot="
-                        + "2026-11-28T06%3A15%3A00.0000000Z",
-                result
-        );
+        assertEquals(BLOB_URL, result);
 
         assertFalse(result.contains("sig="));
 
-        verify(blobClient)
-                .getPropertiesWithResponse(
-                        argThat(conditions ->
-                                ETAG.equals(
-                                        conditions.getIfMatch()
-                                )
-                        ),
-                        eq(TIMEOUT),
-                        eq(Context.NONE)
-                );
-
-        verify(blobClient)
-                .createSnapshotWithResponse(
-                        isNull(),
-                        argThat(conditions ->
-                                ETAG.equals(
-                                        conditions.getIfMatch()
-                                )
-                        ),
-                        eq(TIMEOUT),
-                        eq(Context.NONE)
-                );
+        verify(blobClient).getPropertiesWithResponse(
+                isNull(),
+                eq(TIMEOUT),
+                eq(Context.NONE)
+        );
     }
 
     @Test
@@ -235,34 +204,21 @@ class AzureInterviewRecordingStorageServiceTest {
 
         stubProperties();
 
-        when(blobProperties.getBlobType())
-                .thenReturn(BlobType.BLOCK_BLOB);
-
         when(blobProperties.getBlobSize())
                 .thenReturn(SIZE_BYTES + 1);
 
         assertUploadConflict();
-
-        verifyNoSnapshotCreation();
     }
 
     @Test
-    void shouldRejectRecordingEtagMismatch() {
+    void shouldRejectEmptyRecording() {
 
         stubProperties();
 
-        when(blobProperties.getBlobType())
-                .thenReturn(BlobType.BLOCK_BLOB);
-
         when(blobProperties.getBlobSize())
-                .thenReturn(SIZE_BYTES);
-
-        when(blobProperties.getETag())
-                .thenReturn("\"0xDIFFERENT\"");
+                .thenReturn(0L);
 
         assertUploadConflict();
-
-        verifyNoSnapshotCreation();
     }
 
     @Test
@@ -270,27 +226,19 @@ class AzureInterviewRecordingStorageServiceTest {
 
         stubProperties();
 
-        when(blobProperties.getBlobType())
-                .thenReturn(BlobType.BLOCK_BLOB);
-
         when(blobProperties.getBlobSize())
                 .thenReturn(SIZE_BYTES);
-
-        when(blobProperties.getETag())
-                .thenReturn(ETAG);
 
         when(blobProperties.getContentType())
                 .thenReturn("audio/webm");
 
         assertUploadConflict();
-
-        verifyNoSnapshotCreation();
     }
 
     private void stubProperties() {
 
         when(blobClient.getPropertiesWithResponse(
-                any(BlobRequestConditions.class),
+                isNull(),
                 eq(TIMEOUT),
                 eq(Context.NONE)
         )).thenReturn(propertiesResponse);
@@ -307,7 +255,7 @@ class AzureInterviewRecordingStorageServiceTest {
                         INTERVIEW_SESSION_ID,
                         RecordingType.VIDEO,
                         SIZE_BYTES,
-                        ETAG
+                        null
                 )
         );
 
@@ -316,16 +264,5 @@ class AzureInterviewRecordingStorageServiceTest {
                         .RECORDING_UPLOAD_CONFLICT,
                 exception.getCode()
         );
-    }
-
-    private void verifyNoSnapshotCreation() {
-
-        verify(blobClient, never())
-                .createSnapshotWithResponse(
-                        isNull(),
-                        any(BlobRequestConditions.class),
-                        eq(TIMEOUT),
-                        eq(Context.NONE)
-                );
     }
 }

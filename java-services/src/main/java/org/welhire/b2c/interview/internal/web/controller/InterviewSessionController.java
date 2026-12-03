@@ -5,9 +5,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.welhire.b2c.interview.RecordingType;
 import org.welhire.b2c.interview.internal.service.*;
 import org.welhire.b2c.interview.internal.web.dto.*;
@@ -38,14 +40,31 @@ public class InterviewSessionController {
             @Valid @RequestBody InterviewSessionRequestDto request
     ) {
 
-        String candidateId = candidateAccess.requireCandidateIdForCv(request.cvId());
+        var candidate = candidateAccess.requireCandidate();
 
+        String candidateId = candidate.id();
+        String cvId = candidate.currentCvId();
+
+        if (cvId == null || cvId.isBlank()) {
+
+            log.warn(
+                    "Interview creation rejected. " +
+                            "No current CV associated with candidate. " +
+                            "candidateId={}",
+                    candidateId
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Candidate does not have an active CV"
+            );
+        }
 
         log.info(
                 "Interview session creation request accepted. " +
                         "candidateId={}, cvId={}, jdId={}, interviewType={}",
                 candidateId,
-                request.cvId(),
+                cvId,
                 request.jdId(),
                 request.interviewType()
         );
@@ -53,6 +72,7 @@ public class InterviewSessionController {
         InterviewSessionResponseDto response =
                 interviewSessionService.createSession(
                         candidateId,
+                        cvId,
                         request
                 );
 

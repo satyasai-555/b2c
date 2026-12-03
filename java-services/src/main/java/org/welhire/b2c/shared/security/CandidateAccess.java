@@ -37,6 +37,10 @@ public class CandidateAccess {
     private static final String CANDIDATE_AUTHORITY =
             "ROLE_CANDIDATE";
 
+    public CandidateResponse.Candidate requireCandidate() {
+        return resolveCandidate();
+    }
+
     public String requireCandidateSubject() {
 
         log.debug("Initiating authenticated candidate access validation");
@@ -101,17 +105,6 @@ public class CandidateAccess {
 
     public String requireCandidateId() {
         return resolveCandidate().id();
-    }
-
-    // Only the current CV can be used for a NEW interview.
-    // Existing interview operations continue checking their stored candidateId.
-    public String requireCandidateIdForCv(String cvId) {
-        CandidateResponse.Candidate candidate = resolveCandidate();
-        if (!isObjectId(cvId) || !cvId.equals(candidate.currentCvId())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "Candidate CV not found");
-        }
-        return candidate.id();
     }
 
     private CandidateResponse.Candidate resolveCandidate() {

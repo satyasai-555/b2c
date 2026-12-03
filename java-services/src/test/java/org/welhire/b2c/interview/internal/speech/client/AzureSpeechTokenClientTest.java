@@ -109,7 +109,7 @@ class AzureSpeechTokenClientTest {
         );
 
         assertEquals(
-                Duration.ofMinutes(2),
+                Duration.ofMinutes(1),
                 Duration.between(
                         response.refreshAfter(),
                         response.expiresAt()
@@ -186,6 +186,44 @@ class AzureSpeechTokenClientTest {
 
         assertTokenFailure(
                 InterviewSessionException.Code.SERVICE_UNAVAILABLE
+        );
+
+        mockServer.verify();
+    }
+
+    @Test
+    void shouldReuseCachedSpeechToken() {
+
+        mockServer.expect(requestTo(TOKEN_ENDPOINT))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(
+                        withSuccess(
+                                TOKEN,
+                                MediaType.TEXT_PLAIN
+                        )
+                );
+
+        SpeechTokenResponseDto firstResponse =
+                azureSpeechTokenClient.issueToken();
+
+        SpeechTokenResponseDto secondResponse =
+                azureSpeechTokenClient.issueToken();
+
+        assertSame(firstResponse, secondResponse);
+
+        assertEquals(
+                firstResponse.token(),
+                secondResponse.token()
+        );
+
+        assertEquals(
+                firstResponse.expiresAt(),
+                secondResponse.expiresAt()
+        );
+
+        assertEquals(
+                firstResponse.refreshAfter(),
+                secondResponse.refreshAfter()
         );
 
         mockServer.verify();

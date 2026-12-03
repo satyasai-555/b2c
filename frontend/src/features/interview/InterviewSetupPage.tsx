@@ -18,7 +18,6 @@ import type {
   JdParsingInput,
 } from "./types/interviewSetup";
 import { InterviewApiError, interviewApiClient } from "../../services/interviewApiClient.ts";
-import { isObjectId } from "../../lib/identifiers";
 import { buildSetupRequest, configuredSessionId, normalizeRoleContext, normalizeSkills } from "./setupRequest";
 import type { InterviewCandidateContext } from "./setupRequest";
 import type { ParsedJdResponse, JdEditableField } from "./types/interviewJd";
@@ -33,10 +32,10 @@ export type InterviewSetupDependencies = {
 export default function InterviewSetupPage(dependencies: InterviewSetupDependencies = {}) {
   const { user } = useCandidateSession();
   const auth = useKeycloak();
-  // Discard setup state when the candidate or supplied CV/role context changes.
+  // Discard setup state when the candidate or supplied role context changes.
   const context = dependencies.candidateContext;
   const key = JSON.stringify([auth.subject, user?.candidateId ?? user?.email ?? null,
-    context?.cvId, context?.roleContext?.targetRole,
+    context?.roleContext?.targetRole,
     context?.roleContext?.minExperience, context?.roleContext?.maxExperience]);
   if (!auth.ready || !auth.authenticated || !auth.subject) return <main className="wrap py-16"><h1 className="heading">Interview setup</h1><p role="status">{auth.ready ? "Sign in with your candidate account to configure an interview." : "Checking authentication…"}</p><Link to="/" className="primary mt-6">Return home</Link></main>;
   return <InterviewSetupContent key={key} {...dependencies} />;
@@ -428,11 +427,6 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
                   onStart={handleStart}
               />
 
-              {!isObjectId(candidateContext?.cvId) && (
-                  <p role="status" className="rounded-xl border border-slate-200 p-4 text-sm text-slate-600">
-                    Your candidate CV is not available yet. Interview creation requires an associated CV.
-                  </p>
-              )}
               {mode === "jd" && parsedJd && !parsedJd.jobTitle?.trim() && (
                   <p role="status" className="rounded-xl border border-slate-200 p-4 text-sm text-slate-600">
                     A saved job title is required to continue. Enter a missing title above, or change the JD if the title is read-only.

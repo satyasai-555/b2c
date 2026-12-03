@@ -2,8 +2,13 @@ package org.welhire.b2c.cv.internal.storage;
 
 import com.azure.core.util.Context;
 import com.azure.storage.blob.BlobClient;
+import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobServiceClient;
 import com.azure.storage.blob.models.*;
+import com.azure.storage.blob.options.BlobContainerCreateOptions;
+import com.azure.storage.blob.sas.BlobContainerSasPermission;
+import com.azure.storage.blob.sas.BlobServiceSasSignatureValues;
+import com.azure.storage.common.sas.SasProtocol;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +22,6 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
-import java.util.Objects;
 
 @Slf4j
 @Service
@@ -33,89 +37,71 @@ public class AzureCvStorageService {
     private final String containerName;
     private final Duration uploadUrlLifetime;
     private final Duration operationTimeout;
-    private final CvSasGenerator sasGenerator;
+    private final boolean publicAccessEnabled;
 
     public AzureCvStorageService(
             @Qualifier("cvBlobServiceClient")
             BlobServiceClient blobServiceClient,
+
             @Value("${app.storage.azure.cv-container}")
             String containerName,
+
             @Value("${app.storage.azure.upload-url-lifetime}")
             Duration uploadUrlLifetime,
+
             @Value("${app.storage.azure.operation-timeout}")
             Duration operationTimeout,
-            CvSasGenerator sasGenerator
+
+            @Value("${app.storage.azure.cv-public-access:false}")
+            boolean publicAccessEnabled
+
     ) {
-        if (containerName == null || containerName.isBlank()) {
-            throw new IllegalArgumentException(
-                    "CV container name is required"
-            );
-        }
-
-        if (uploadUrlLifetime == null
-                || uploadUrlLifetime.isZero()
-                || uploadUrlLifetime.isNegative()
-                || uploadUrlLifetime.compareTo(Duration.ofHours(1)) > 0) {
-            throw new IllegalArgumentException(
-                    "Upload URL lifetime must be positive and at most one hour"
-            );
-        }
-
-        if (operationTimeout == null
-                || operationTimeout.isZero()
-                || operationTimeout.isNegative()) {
-            throw new IllegalArgumentException(
-                    "Storage operation timeout must be positive"
-            );
-        }
-
         this.blobServiceClient = blobServiceClient;
         this.containerName = containerName;
         this.uploadUrlLifetime = uploadUrlLifetime;
         this.operationTimeout = operationTimeout;
-        this.sasGenerator = sasGenerator;
+        this.publicAccessEnabled = publicAccessEnabled;
     }
 
     public CvUploadTarget createUploadTarget(
             String cvId,
             String contentType
     ) {
-        Objects.requireNonNull(cvId, "cvId is required");
+        String objectKey =
+                "cvs/" + cvId + "/original." + extensionFor(contentType);
 
-        String extension = extensionFor(contentType);
-        String objectKey = "cvs/" + cvId + "/original." + extension;
-
-        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        OffsetDateTime startsAt = now.minusMinutes(5);
-        OffsetDateTime expiresAt = now.plus(uploadUrlLifetime);
-
-        long startedAt = System.nanoTime();
+        OffsetDateTime expiresAt =
+                OffsetDateTime.now(ZoneOffset.UTC)
+                        .plus(uploadUrlLifetime);
 
         try {
-            log.debug(
-                    "Creating Azure CV upload authorization cvId={}",
-                    cvId
-            );
+            BlobContainerClient containerClient =
+                    getContainerClient(cvId);
 
-            BlobClient blobClient = blobServiceClient
-                    .getBlobContainerClient(containerName)
-                    .getBlobClient(objectKey);
+            initializeContainer(containerClient);
 
-            String sas = sasGenerator.generate(
-                    blobClient,
-                    startsAt,
-                    expiresAt
-            );
+            BlobContainerSasPermission permissions =
+                    new BlobContainerSasPermission()
+                            .setCreatePermission(true)
+                            .setWritePermission(true)
+                            .setListPermission(true)
+                            .setReadPermission(true);
 
-            String uploadUrl = blobClient.getBlobUrl() + "?" + sas;
+            var signature =
+                    new BlobServiceSasSignatureValues(
+                            expiresAt,
+                            permissions
+                    ).setProtocol(SasProtocol.HTTPS_ONLY);
 
-            log.info(
-                    "Azure CV upload authorization created "
-                            + "cvId={} expiresAt={} durationMs={}",
-                    cvId,
-                    expiresAt,
-                    (System.nanoTime() - startedAt) / 1_000_000
-            );
+            String sas = containerClient.generateSas(signature);
+
+            BlobClient blobClient =
+                    containerClient.getBlobClient(objectKey);
+
+            String uploadUrl =
+                    blobClient.getBlobUrl() + "?" + sas;
+
+            log.info("CV upload URL generated: cvId={}", cvId);
 
             return new CvUploadTarget(
                     objectKey,
@@ -123,23 +109,14 @@ public class AzureCvStorageService {
                     expiresAt.toInstant(),
                     Map.of(
                             "Content-Type", contentType,
-                            "x-ms-blob-type", "BlockBlob",
-                            "If-None-Match", "*"
+                            "x-ms-blob-type", "BlockBlob"
                     )
             );
 
         } catch (RuntimeException exception) {
-            Integer status = exception instanceof BlobStorageException storage
-                    ? storage.getStatusCode()
-                    : null;
-
-            // Do not log SDK exception messages or URLs:
-            // they may contain sensitive request information.
             log.error(
-                    "Azure CV upload authorization failed "
-                            + "cvId={} status={} exceptionType={}",
+                    "CV upload authorization failed: cvId={}, exceptionType={}",
                     cvId,
-                    status,
                     exception.getClass().getSimpleName()
             );
 
@@ -147,28 +124,12 @@ public class AzureCvStorageService {
         }
     }
 
-    private String extensionFor(String contentType) {
-        if (PDF.equals(contentType)) {
-            return "pdf";
-        }
-
-        if (DOCX.equals(contentType)) {
-            return "docx";
-        }
-
-        throw new IllegalArgumentException(
-                "Only PDF and DOCX content types are supported"
-        );
-    }
-
     public UploadedBlobDetails getUploadedBlobDetails(
             String cvId,
             String objectKey
     ) {
         try {
-            var properties = blobServiceClient
-                    .getBlobContainerClient(containerName)
-                    .getBlobClient(objectKey)
+            var properties = getBlobClient(cvId, objectKey)
                     .getPropertiesWithResponse(
                             null,
                             operationTimeout,
@@ -176,23 +137,14 @@ public class AzureCvStorageService {
                     )
                     .getValue();
 
-            log.debug(
-                    "CV blob inspected: cvId={}, sizeBytes={}",
-                    cvId,
-                    properties.getBlobSize()
-            );
-
             return new UploadedBlobDetails(
                     properties.getBlobSize(),
-                    properties.getVersionId()
+                    null
             );
 
         } catch (BlobStorageException exception) {
-            // BlobNotFound means this particular file is not present.
-            // Container/configuration failures must remain storage errors.
-            if (BlobErrorCode.BLOB_NOT_FOUND.equals(exception.getErrorCode())) {
-                log.warn("CV blob not found: cvId={}", cvId);
 
+            if (BlobErrorCode.BLOB_NOT_FOUND.equals(exception.getErrorCode())) {
                 throw new CvUploadException(
                         HttpStatus.CONFLICT,
                         "CV_UPLOAD_NOT_COMPLETE",
@@ -201,7 +153,7 @@ public class AzureCvStorageService {
             }
 
             log.error(
-                    "CV blob inspection failed: cvId={}, storageStatus={}, errorCode={}",
+                    "CV verification failed: cvId={}, status={}, errorCode={}",
                     cvId,
                     exception.getStatusCode(),
                     exception.getErrorCode()
@@ -211,7 +163,7 @@ public class AzureCvStorageService {
 
         } catch (RuntimeException exception) {
             log.error(
-                    "CV blob inspection failed: cvId={}, exceptionType={}",
+                    "CV verification failed: cvId={}, exceptionType={}",
                     cvId,
                     exception.getClass().getSimpleName()
             );
@@ -230,6 +182,7 @@ public class AzureCvStorageService {
         if (expectedSizeBytes <= 0
                 || expectedSizeBytes > maxFileBytes
                 || expectedSizeBytes > Integer.MAX_VALUE) {
+
             throw new CvUploadException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "INVALID_CV_FILE_SIZE",
@@ -238,13 +191,8 @@ public class AzureCvStorageService {
         }
 
         try {
-            var blobClient = blobServiceClient
-                    .getBlobContainerClient(containerName)
-                    .getBlobClient(objectKey);
-
-            if (storageVersion != null && !storageVersion.isBlank()) {
-                blobClient = blobClient.getVersionClient(storageVersion);
-            }
+            BlobClient blobClient =
+                    getBlobClient(cvId, objectKey);
 
             var properties = blobClient.getPropertiesWithResponse(
                     null,
@@ -256,7 +204,7 @@ public class AzureCvStorageService {
                 throw new CvUploadException(
                         HttpStatus.CONFLICT,
                         "CV_FILE_CHANGED",
-                        "The stored CV does not match the completed upload."
+                        "The stored CV size does not match the completed upload."
                 );
             }
 
@@ -268,8 +216,7 @@ public class AzureCvStorageService {
                     output,
                     new BlobRange(0, expectedSizeBytes),
                     new DownloadRetryOptions().setMaxRetryRequests(0),
-                    new BlobRequestConditions()
-                            .setIfMatch(properties.getETag()),
+                    null,
                     false,
                     operationTimeout,
                     Context.NONE
@@ -279,11 +226,7 @@ public class AzureCvStorageService {
                 throw new CvStorageException();
             }
 
-            log.info(
-                    "CV downloaded for parsing: cvId={}, sizeBytes={}",
-                    cvId,
-                    output.size()
-            );
+            log.info("CV downloaded for parsing: cvId={}", cvId);
 
             return output.toByteArray();
 
@@ -298,6 +241,69 @@ public class AzureCvStorageService {
             );
 
             throw new CvStorageException();
+        }
+    }
+
+    private BlobContainerClient getContainerClient(String cvId) {
+        return blobServiceClient.getBlobContainerClient(
+                containerName + "-" + cvId
+        );
+    }
+
+    private BlobClient getBlobClient(
+            String cvId,
+            String objectKey
+    ) {
+        return getContainerClient(cvId).getBlobClient(objectKey);
+    }
+
+    private String extensionFor(String contentType) {
+        if (PDF.equals(contentType)) {
+            return "pdf";
+        }
+
+        if (DOCX.equals(contentType)) {
+            return "docx";
+        }
+
+        throw new IllegalArgumentException(
+                "Only PDF and DOCX content types are supported"
+        );
+    }
+
+    private void initializeContainer(
+            BlobContainerClient containerClient
+    ) {
+        var options = new BlobContainerCreateOptions();
+
+        if (publicAccessEnabled) {
+            options.setPublicAccessType(PublicAccessType.BLOB);
+        }
+
+        boolean created = containerClient
+                .createIfNotExistsWithResponse(
+                        options,
+                        operationTimeout,
+                        Context.NONE
+                )
+                .getValue();
+
+        if (!created && publicAccessEnabled) {
+            var accessPolicies = containerClient
+                    .getAccessPolicyWithResponse(
+                            null,
+                            operationTimeout,
+                            Context.NONE
+                    )
+                    .getValue();
+
+            containerClient.setAccessPolicyWithResponse(
+                    PublicAccessType.BLOB,
+                    accessPolicies.getIdentifiers(),
+                    null,
+                    operationTimeout,
+                    Context.NONE
+            );
         }
     }
 }

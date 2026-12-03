@@ -101,6 +101,7 @@ class InterviewSessionServiceTest {
         InterviewSessionResponseDto response =
                 interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         request
                 );
 
@@ -146,6 +147,8 @@ class InterviewSessionServiceTest {
         InterviewSession persistedSession =
                 sessionCaptor.getValue();
 
+        assertEquals(CV_ID, persistedSession.cvId());
+
         assertEquals(
                 CANDIDATE_ID,
                 persistedSession.candidateId()
@@ -182,6 +185,7 @@ class InterviewSessionServiceTest {
         InterviewSessionResponseDto response =
                 interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         request
                 );
 
@@ -227,6 +231,8 @@ class InterviewSessionServiceTest {
         InterviewSession persistedSession =
                 sessionCaptor.getValue();
 
+        assertEquals(CV_ID, persistedSession.cvId());
+
         assertEquals(
                 CANDIDATE_ID,
                 persistedSession.candidateId()
@@ -245,7 +251,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.ROLE_BASED,
                         null,
                         " UI Engineer ",
@@ -265,6 +270,7 @@ class InterviewSessionServiceTest {
         InterviewSessionResponseDto response =
                 interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         request
                 );
 
@@ -305,6 +311,7 @@ class InterviewSessionServiceTest {
                 AccessDeniedException.class,
                 () -> interviewSessionService.createSession(
                         null,
+                        CV_ID,
                         createRoleBasedRequest()
                 )
         );
@@ -323,19 +330,30 @@ class InterviewSessionServiceTest {
 
     @Test
     void shouldRejectMissingCvId() {
+        assertInvalidCurrentCvId(null);
+    }
 
-        InterviewSessionRequestDto request =
-                new InterviewSessionRequestDto(
-                        null,
-                        InterviewType.ROLE_BASED,
-                        null,
-                        "UI Engineer",
-                        3,
-                        5,
-                        List.of("React")
-                );
+    @Test
+    void shouldRejectMalformedCvId() {
+        assertInvalidCurrentCvId("invalid-cv-id");
+    }
 
-        assertInvalidRequest(request);
+    private void assertInvalidCurrentCvId(String cvId) {
+        InterviewSessionException exception = assertThrows(
+                InterviewSessionException.class,
+                () -> interviewSessionService.createSession(
+                        CANDIDATE_ID,
+                        cvId,
+                        createRoleBasedRequest()
+                )
+        );
+
+        assertEquals(
+                InterviewSessionException.Code.INVALID_REQUEST,
+                exception.getCode()
+        );
+
+        verifyNoInteractions(interviewSessionRepository, parsedJdRepository);
     }
 
     @Test
@@ -343,7 +361,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         null,
                         null,
                         "UI Engineer",
@@ -364,7 +381,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.ROLE_BASED,
                         null,
                         null,
@@ -381,7 +397,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.ROLE_BASED,
                         null,
                         "UI Engineer",
@@ -398,7 +413,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.ROLE_BASED,
                         null,
                         "UI Engineer",
@@ -415,7 +429,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.ROLE_BASED,
                         JD_ID,
                         "UI Engineer",
@@ -436,7 +449,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.JD_BASED,
                         null,
                         null,
@@ -453,7 +465,6 @@ class InterviewSessionServiceTest {
 
         InterviewSessionRequestDto request =
                 new InterviewSessionRequestDto(
-                        CV_ID,
                         InterviewType.JD_BASED,
                         JD_ID,
                         "UI Engineer",
@@ -550,6 +561,7 @@ class InterviewSessionServiceTest {
                 InterviewSessionException.class,
                 () -> interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         request
                 )
         );
@@ -587,6 +599,7 @@ class InterviewSessionServiceTest {
                 InterviewSessionException.class,
                 () -> interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         createRoleBasedRequest()
                 )
         );
@@ -613,6 +626,7 @@ class InterviewSessionServiceTest {
                 InterviewSessionException.class,
                 () -> interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         createRoleBasedRequest()
                 )
         );
@@ -800,6 +814,7 @@ class InterviewSessionServiceTest {
                 InterviewSessionException.class,
                 () -> interviewSessionService.createSession(
                         CANDIDATE_ID,
+                        CV_ID,
                         request
                 )
         );
@@ -832,7 +847,6 @@ class InterviewSessionServiceTest {
     createRoleBasedRequestWithSkills(List<String> selectedSkills) {
 
         return new InterviewSessionRequestDto(
-                CV_ID,
                 InterviewType.ROLE_BASED,
                 null,
                 "UI Engineer",
@@ -845,7 +859,6 @@ class InterviewSessionServiceTest {
     private InterviewSessionRequestDto createJdBasedRequest() {
 
         return new InterviewSessionRequestDto(
-                CV_ID,
                 InterviewType.JD_BASED,
                 JD_ID,
                 null,
