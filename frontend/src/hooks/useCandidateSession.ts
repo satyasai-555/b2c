@@ -1,6 +1,7 @@
 import { createContext, createElement, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useKeycloak } from "../components/auth/KeycloakProvider";
 import { keycloak } from "../services/keycloak";
+import { ensureCandidateCv } from "../features/interview/ensureCandidateCv";
 import { candidateApi, type Candidate } from "../services/candidateApi";
 
 export type CandidateSessionUser = { email: string; name: string; initials: string; candidateId?: string; currentCvId?: string | null; targetRole?: string | null; minExperience?: number | null; maxExperience?: number | null; token?: string };
@@ -64,6 +65,23 @@ function useCandidateSessionState() {
     });
     return () => { active = false; };
   }, [keycloakAuth.authenticated, keycloakAuth.ready, subject]);
+  const prepareInterviewCv = async (cvId: string | null, uploadPhase: string, signal: AbortSignal) => {
+    const session = pending.current;
+    if (!session || session.subject !== subject || !keycloak.authenticated) {
+      throw new Error("Wait for your candidate account to load before starting an interview.");
+    }
+    const candidate = await session.request;
+    signal.throwIfAborted();
+    if (pending.current !== session || keycloak.tokenParsed?.sub !== session.subject) {
+      throw new Error("Your candidate account changed. Reload before starting an interview.");
+    }
+    const refreshed = await ensureCandidateCv(candidateApi, candidate.id, cvId, uploadPhase, signal);
+    signal.throwIfAborted();
+    if (pending.current !== session || keycloak.tokenParsed?.sub !== session.subject) {
+      throw new Error("Your candidate account changed. Reload before starting an interview.");
+    }
+    setUser(previous => previous ? { ...previous, currentCvId: refreshed.currentCvId } : previous);
+  };
   const saveUser = (nextUser: CandidateSessionUser) => {
     const name = nameFromEmail(nextUser.email);
     const normalized = { ...nextUser, name, initials: initialsFromName(name) };
@@ -86,7 +104,7 @@ function useCandidateSessionState() {
   // Keycloak is the source of truth. Candidate data enriches the session but
   // must never keep the application authenticated after explicit logout.
   const isAuthenticated = keycloakAuth.ready && keycloakAuth.authenticated;
-  return { user: isAuthenticated ? user : null, isAuthenticated, saveUser, signIn, logout, sessionError };
+  return { user: isAuthenticated ? user : null, isAuthenticated, saveUser, signIn, logout, sessionError, prepareInterviewCv };
 }
 
 const CandidateSessionContext = createContext<ReturnType<typeof useCandidateSessionState> | null>(null);

@@ -6,6 +6,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.welhire.b2c.cv.ParsedCvLookup;
 import org.welhire.b2c.interview.InterviewStatus;
 import org.welhire.b2c.interview.InterviewType;
 import org.welhire.b2c.interview.exceptions.InterviewSessionException;
@@ -20,6 +21,7 @@ import org.welhire.b2c.interview.internal.repository.InterviewQuestionsRepositor
 import org.welhire.b2c.interview.internal.repository.InterviewSessionRepository;
 import org.welhire.b2c.interview.internal.repository.ParsedJdRepository;
 import org.welhire.b2c.interview.internal.web.dto.InterviewStartResponseDto;
+import org.welhire.b2c.shared.security.CandidateAccess;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -35,6 +37,10 @@ public class InterviewStartService {
     private final InterviewQuestionsRepository interviewQuestionsRepository;
 
     private final ParsedJdRepository parsedJdRepository;
+
+    private final CandidateAccess candidateAccess;
+
+    private final ParsedCvLookup parsedCvLookup;
 
     private final InterviewSessionMapper interviewSessionMapper;
 
@@ -551,15 +557,25 @@ public class InterviewStartService {
     private void requireVerifiedCvAssociation(
             InterviewSession session
     ) {
-
-        // TODO: Use the trusted candidate-CV association
-        // provided by the existing Node.js integration.
-        // Do not implement a separate candidate management service.
-
-        throw new InterviewSessionException(
-                InterviewSessionException.Code.SERVICE_UNAVAILABLE,
-                "Candidate CV integration is unavailable"
-        );
+        var candidate = candidateAccess.requireCandidate();
+        if (!session.candidateId().equals(candidate.id())) {
+            throw new InterviewSessionException(
+                    InterviewSessionException.Code.INTERVIEW_SESSION_NOT_FOUND,
+                    "Interview session not found"
+            );
+        }
+        if (!session.cvId().equals(candidate.currentCvId())) {
+            throw new InterviewSessionException(
+                    InterviewSessionException.Code.INVALID_SESSION_STATUS,
+                    "The candidate's current CV differs from the configured CV"
+            );
+        }
+        if (!parsedCvLookup.existsParsedCv(session.cvId())) {
+            throw new InterviewSessionException(
+                    InterviewSessionException.Code.CV_NOT_FOUND,
+                    "Parsed CV not found"
+            );
+        }
     }
 
     private void markStartFailed(InterviewSession session) {

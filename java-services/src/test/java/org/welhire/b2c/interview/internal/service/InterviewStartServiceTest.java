@@ -1,7 +1,6 @@
 package org.welhire.b2c.interview.internal.service;
 
 import org.bson.types.ObjectId;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.access.AccessDeniedException;
+import org.welhire.b2c.cv.ParsedCvLookup;
 import org.welhire.b2c.interview.InterviewEvaluationStatus;
 import org.welhire.b2c.interview.InterviewStatus;
 import org.welhire.b2c.interview.InterviewType;
@@ -28,6 +28,8 @@ import org.welhire.b2c.interview.internal.repository.InterviewQuestionsRepositor
 import org.welhire.b2c.interview.internal.repository.InterviewSessionRepository;
 import org.welhire.b2c.interview.internal.repository.ParsedJdRepository;
 import org.welhire.b2c.interview.internal.web.dto.InterviewStartResponseDto;
+import org.welhire.b2c.shared.candidate.CandidateResponse;
+import org.welhire.b2c.shared.security.CandidateAccess;
 
 import java.time.Instant;
 import java.util.List;
@@ -63,6 +65,12 @@ class InterviewStartServiceTest {
     private ParsedJdRepository parsedJdRepository;
 
     @Mock
+    private CandidateAccess candidateAccess;
+
+    @Mock
+    private ParsedCvLookup parsedCvLookup;
+
+    @Mock
     private ObjectProvider<QuestionGenerationClient>
             questionGenerationClientProvider;
 
@@ -88,20 +96,16 @@ class InterviewStartServiceTest {
 
                 parsedJdRepository,
 
+                candidateAccess,
+
+                parsedCvLookup,
+
                 interviewSessionMapper,
 
                 interviewQuestionsMapper,
 
                 questionGenerationClientProvider
         );
-    }
-
-    @AfterEach
-    void verifyNoUnexpectedAiInvocation() {
-
-        // None of the currently reachable scenarios should
-        // generate a new question set.
-        verifyNoInteractions(questionGenerationClient);
     }
 
     // ---------------------------------------------------------
@@ -202,7 +206,7 @@ class InterviewStartServiceTest {
     }
 
     @Test
-    void shouldRejectStartWhenCandidateCvIntegrationIsUnavailable() {
+    void shouldRejectStartWhenCurrentCvHasChanged() {
 
         InterviewSession session =
                 createSession(InterviewStatus.CONFIGURED, null);
@@ -212,13 +216,86 @@ class InterviewStartServiceTest {
         when(questionGenerationClientProvider.getIfAvailable())
                 .thenReturn(questionGenerationClient);
 
+        when(candidateAccess.requireCandidate()).thenReturn(candidate(
+                CANDIDATE_ID, new ObjectId().toHexString()
+        ));
+
         assertStartFailure(
-                InterviewSessionException.Code.SERVICE_UNAVAILABLE
+                InterviewSessionException.Code.INVALID_SESSION_STATUS
         );
 
         verifyNoSessionStart();
+        verifyNoInteractions(parsedCvLookup, interviewQuestionsRepository);
+    }
 
+    @Test
+    void shouldRejectStartWhenParsedCvIsMissing() {
+        stubSession(createSession(InterviewStatus.CONFIGURED, null));
+        when(questionGenerationClientProvider.getIfAvailable())
+                .thenReturn(questionGenerationClient);
+        when(candidateAccess.requireCandidate())
+                .thenReturn(candidate(CANDIDATE_ID, CV_ID));
+        when(parsedCvLookup.existsParsedCv(CV_ID)).thenReturn(false);
+
+        assertStartFailure(InterviewSessionException.Code.CV_NOT_FOUND);
+
+        verifyNoSessionStart();
         verifyNoInteractions(interviewQuestionsRepository);
+    }
+
+    @Test
+    void shouldRejectStartWhenResolvedCandidateDiffersFromSessionOwner() {
+        stubSession(createSession(InterviewStatus.CONFIGURED, null));
+        when(questionGenerationClientProvider.getIfAvailable())
+                .thenReturn(questionGenerationClient);
+        when(candidateAccess.requireCandidate()).thenReturn(candidate(
+                new ObjectId().toHexString(), CV_ID
+        ));
+
+        assertStartFailure(
+                InterviewSessionException.Code.INTERVIEW_SESSION_NOT_FOUND
+        );
+
+        verifyNoSessionStart();
+        verifyNoInteractions(parsedCvLookup, interviewQuestionsRepository);
+    }
+
+    @Test
+    void shouldStartWhenCandidateAndParsedCvMatch() {
+        InterviewSession configured =
+                createSession(InterviewStatus.CONFIGURED, null);
+        InterviewSession started =
+                createSession(InterviewStatus.STARTED, 2);
+        when(interviewSessionRepository
+                .findByInterviewSessionIdAndCandidateId(
+                        INTERVIEW_SESSION_ID, CANDIDATE_ID
+                )).thenReturn(Optional.of(configured))
+                .thenReturn(Optional.of(started));
+        when(questionGenerationClientProvider.getIfAvailable())
+                .thenReturn(questionGenerationClient);
+        when(candidateAccess.requireCandidate())
+                .thenReturn(candidate(CANDIDATE_ID, CV_ID));
+        when(parsedCvLookup.existsParsedCv(CV_ID)).thenReturn(true);
+        when(interviewSessionRepository.markStarting(
+                eq(INTERVIEW_SESSION_ID), eq(CANDIDATE_ID), any(Instant.class)
+        )).thenReturn(1);
+        when(questionGenerationClient.generateRoleBased(any()))
+                .thenReturn(questionGenerationResponse());
+        when(interviewSessionRepository.markStarted(
+                eq(INTERVIEW_SESSION_ID), eq(CANDIDATE_ID), eq(2),
+                any(Instant.class)
+        )).thenReturn(1);
+
+        InterviewStartResponseDto response = interviewStartService.startSession(
+                CANDIDATE_ID, INTERVIEW_SESSION_ID
+        );
+
+        assertEquals(InterviewStatus.STARTED, response.session().status());
+        assertEquals(2, response.session().totalQuestions());
+        verify(parsedCvLookup).existsParsedCv(CV_ID);
+        verify(questionGenerationClient).generateRoleBased(any());
+        verify(interviewQuestionsRepository)
+                .insert(any(InterviewQuestionsDocument.class));
     }
 
     @Test
@@ -626,6 +703,10 @@ class InterviewStartServiceTest {
         );
     }
 
+    private CandidateResponse.Candidate candidate(String id, String cvId) {
+        return new CandidateResponse.Candidate(id, cvId, null, null, null);
+    }
+
     private void assertStartedResponse(
             InterviewStartResponseDto response,
             InterviewQuestionsDocument questionsDocument
@@ -788,6 +869,15 @@ class InterviewStartServiceTest {
             InterviewSession session
     ) {
 
+        return interviewQuestionsMapper.toDocument(
+                session,
+                questionGenerationResponse(),
+                CREATED_AT
+        );
+    }
+
+    private QuestionGenerationResponse questionGenerationResponse() {
+
         QuestionGenerationResponse.Question technicalQuestion =
                 new QuestionGenerationResponse.Question(
 
@@ -815,8 +905,7 @@ class InterviewStartServiceTest {
                         )
                 );
 
-        QuestionGenerationResponse response =
-                new QuestionGenerationResponse(
+        return new QuestionGenerationResponse(
 
                         List.of(technicalQuestion),
 
@@ -827,10 +916,5 @@ class InterviewStartServiceTest {
                         null
                 );
 
-        return interviewQuestionsMapper.toDocument(
-                session,
-                response,
-                CREATED_AT
-        );
     }
 }

@@ -10,12 +10,13 @@ type Props = {
     answer: string;
     onAnswer: (value: string) => void;
     onBusy: (busy: boolean) => void;
+    autoStart?: boolean;
 };
 type Mode = "idle" | "starting" | "listening" | "stopping" | "playing";
 const control = "rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold disabled:opacity-40";
 const REQUEST_TIMEOUT = 20_000;
 
-export default function SpeechControls({ sessionId, question, acquireMicrophone, answer, onAnswer, onBusy }: Props) {
+export default function SpeechControls({ sessionId, question, acquireMicrophone, answer, onAnswer, onBusy, autoStart = false }: Props) {
     const [mode, setMode] = useState<Mode>("idle");
     const [error, setError] = useState("");
     const [partial, setPartial] = useState("");
@@ -115,6 +116,11 @@ export default function SpeechControls({ sessionId, question, acquireMicrophone,
             setMode("listening"); schedule(credentials);
         } catch { finish(operation, "Unable to start speech recognition. Check microphone permissions and retry."); }
     }
+
+    useEffect(() => {
+        if (autoStart) void listen();
+        // A new question mounts a new component; recognition starts once for that question.
+    }, [autoStart]);
 
     async function play() {
         const operation = begin("playing");

@@ -48,7 +48,7 @@ for (const [name, args, method, path, body] of routes) {
             assert.equal(init.redirect, "error");
             assert.equal(init.signal, signal);
             assert.equal(init.headers.get("Content-Type"), body === undefined ? null : "application/json");
-            assert.equal(init.body, body === undefined ? undefined : JSON.stringify(body));
+            assert.deepEqual(init.body === undefined ? undefined : JSON.parse(init.body), body);
             return Response.json({ ok: true });
         });
         assert.deepEqual(await api[name](...args, signal), { ok: true });
@@ -116,3 +116,85 @@ for (const invalidId of [oldUuid, id.toUpperCase(), id+'\n', id+'0', id.slice(1)
 test('reject legacy JD UUID in setup request', () => assert.throws(() => never().createSession({...setup,interviewType:'JD_BASED',jdId:oldUuid}), e => e.code === 'INVALID_REQUEST'));
 test('reject UUID question ID before submitting answer', () => assert.throws(() => never().submitAnswer(id,{...answer,questionId:oldUuid}), e => e.code === 'INVALID_REQUEST'));
 test('reject ObjectId as answer token', () => assert.throws(() => never().submitAnswer(id,{...answer,answerToken:id}), e => e.code === 'INVALID_REQUEST'));
+
+const { ensureCandidateCv } = require(resolve(process.env.INTERVIEW_CV_COMPILED));
+
+test("missing candidate CV is associated and confirmed before interview creation", async () => {
+    const calls = [];
+    let currentCvId = null;
+    const candidateId = "0123456789abcdef01234567";
+    const api = {
+        getCandidate: async () => {
+            calls.push("get");
+            return { candidate: { id: candidateId, currentCvId } };
+        },
+        associateCv: async cvId => {
+            calls.push("associate");
+            currentCvId = cvId;
+            return { id: candidateId, currentCvId };
+        }
+    };
+    const signal = new AbortController().signal;
+    await ensureCandidateCv(api, candidateId, id, "succeeded", signal);
+    calls.push("create");
+    assert.deepEqual(calls, ["get", "associate", "get", "create"]);
+    assert.equal(currentCvId, id);
+    calls.length = 0;
+    await ensureCandidateCv(api, candidateId, id, "succeeded", signal);
+    assert.deepEqual(calls, ["get"], "retry reuses the saved association");
+});
+
+test("existing active CV is preserved without an upload", async () => {
+    const candidate = { id, currentCvId: id };
+    const result = await ensureCandidateCv({
+        getCandidate: async () => ({ candidate }),
+        associateCv: async () => assert.fail("must not replace active CV")
+    }, id, null, "idle", new AbortController().signal);
+    assert.equal(result, candidate);
+});
+
+for (const [cvId, phase] of [[null, "succeeded"], ["invalid", "succeeded"], [id, "parsing"], [id, "failed"]]) {
+    test(`CV preflight rejects unusable upload: ${cvId}/${phase}`, async () => {
+        await assert.rejects(ensureCandidateCv({
+            getCandidate: async () => ({ candidate: { id, currentCvId: null } }),
+            associateCv: async () => assert.fail("unexpected association")
+        }, id, cvId, phase, new AbortController().signal));
+    });
+}
+
+test("association failure prevents subsequent interview creation", async () => {
+    let created = false;
+    await assert.rejects((async () => {
+        await ensureCandidateCv({
+            getCandidate: async () => ({ candidate: { id, currentCvId: null } }),
+            associateCv: async () => { throw new Error("association failed"); }
+        }, id, id, "succeeded", new AbortController().signal);
+        created = true;
+    })());
+    assert.equal(created, false);
+});
+
+test("unconfirmed association is rejected", async () => {
+    await assert.rejects(ensureCandidateCv({
+        getCandidate: async () => ({ candidate: { id, currentCvId: null } }),
+        associateCv: async () => ({ id, currentCvId: id })
+    }, id, id, "succeeded", new AbortController().signal));
+});
+
+test("changed candidate prevents association", async () => {
+    await assert.rejects(ensureCandidateCv({
+        getCandidate: async () => ({ candidate: { id: "0123456789abcdef01234567" } }),
+        associateCv: async () => assert.fail("unexpected association")
+    }, id, id, "succeeded", new AbortController().signal));
+});
+
+test("abort during candidate lookup prevents association", async () => {
+    const controller = new AbortController();
+    await assert.rejects(ensureCandidateCv({
+        getCandidate: async () => {
+            controller.abort();
+            return { candidate: { id, currentCvId: null } };
+        },
+        associateCv: async () => assert.fail("unexpected association")
+    }, id, id, "succeeded", controller.signal), { name: "AbortError" });
+});

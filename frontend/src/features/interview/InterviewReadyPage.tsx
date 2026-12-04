@@ -2,7 +2,6 @@ import {useEffect, useRef, useState} from "react";
 import {Link, useLocation, useNavigate} from "react-router";
 import {
     BriefcaseBusiness,
-    Camera,
     Check,
     Clock3,
     Lightbulb,
@@ -19,7 +18,6 @@ import InterviewHeader from "../../components/layout/InterviewHeader";
 import {useCandidateSession} from "../../hooks/useCandidateSession";
 
 
-import {useCameraTest} from "../../hooks/useCameraTest";
 import {useKeycloak} from "../../components/auth/KeycloakProvider";
 import {interviewApiClient} from "../../services/interviewApiClient";
 import {keycloak} from "../../services/keycloak";
@@ -51,7 +49,6 @@ function ReadyContent({id}: { id: string }) {
     const navigate = useNavigate();
     const {session, loading, error, reload} = useReadySession(id);
     const microphone = useMicrophoneTest();
-    const camera = useCameraTest();
     const [starting, setStarting] = useState(false);
     const [startError, setStartError] = useState("");
     const [needsStatusCheck, setNeedsStatusCheck] = useState(false);
@@ -63,7 +60,6 @@ function ReadyContent({id}: { id: string }) {
     const eligible = canStart(
         session?.status,
         testing && microphone.signalDetected,
-        camera.status === "testing",
         starting || loading,
         needsStatusCheck
     );
@@ -83,12 +79,11 @@ function ReadyContent({id}: { id: string }) {
             const result = verifiedStart(await interviewApiClient.startSession(id, controller.signal), id);
             if (controller.signal.aborted) return;
             if (keycloak.tokenParsed?.sub !== subject) throw new Error("Candidate authentication changed.");
-            const micId = microphone.deviceId || null, camId = camera.deviceId || null;
+            const micId = microphone.deviceId || null;
             microphone.stop();
-            camera.stop();
             // Wait until the Ready lease is released before the execution route requests it.
             if (controller.signal.aborted || keycloak.tokenParsed?.sub !== subject) return;
-            prepareExecutionHandoff(subject, id, result, micId, camId);
+            prepareExecutionHandoff(subject, id, result, micId, null);
             const destination = sessionUrl(id);
             allowedNavigation.current = destination;
             navigate(destination, {replace: true});
@@ -122,7 +117,7 @@ function ReadyContent({id}: { id: string }) {
     return (
         <div className="min-h-screen bg-white text-[#202052]">
             <InterviewNavigationGuard
-                active={starting || needsStatusCheck || microphone.status === "requesting" || microphone.status === "testing" || camera.status === "requesting" || camera.status === "testing"}
+                active={starting || needsStatusCheck || microphone.status === "requesting" || microphone.status === "testing"}
                 allow={allowedNavigation}/>
             <InterviewHeader/>
 
@@ -134,7 +129,7 @@ function ReadyContent({id}: { id: string }) {
                         </h1>
 
                         <p className="mt-3 text-sm leading-7 text-muted sm:text-base">
-                            Settle in and test your microphone and camera.
+                            Settle in and test your microphone.
                             Your practice interview is next.
                         </p>
                     </div>
@@ -306,32 +301,6 @@ function ReadyContent({id}: { id: string }) {
                             Available microphones appear after permission is granted.
                             Changing the device stops the current test.
                         </p>
-                        <div className="my-7 border-t border-[#edf0f7]"/>
-                        <h2 className="flex items-center gap-2 text-xl font-bold"><Camera size={22}/> Test camera</h2>
-                        <p className="mt-2 text-sm leading-7 text-muted">Check that your camera works. Preview video
-                            stays on your device.</p>
-                        <label htmlFor="camera-device" className="mt-5 block text-sm font-semibold">Camera</label>
-                        <select id="camera-device" value={camera.deviceId}
-                                disabled={starting || camera.status === "requesting"}
-                                onChange={event => camera.selectDevice(event.target.value)}
-                                className="mt-2 w-full rounded-xl border border-[#dce3ef] bg-white px-4 py-4 text-sm">
-                            <option value="">System default camera</option>
-                            {camera.devices.filter(d => d.deviceId !== "default" && d.deviceId !== "").map((device, i) =>
-                                <option key={device.deviceId}
-                                        value={device.deviceId}>{device.label || `Camera ${i + 1}`}</option>)}
-                        </select>
-                        <div className="mt-4 overflow-hidden rounded-xl bg-slate-100">
-                            <video ref={camera.videoRef} muted playsInline autoPlay aria-label="Local camera preview"
-                                   className="aspect-video w-full object-contain"/>
-                        </div>
-                        <button type="button" disabled={starting}
-                                onClick={() => camera.status === "idle" ? void camera.start() : camera.stop()}
-                                className="mt-4 rounded-xl border border-[#dce3ef] px-5 py-4 text-sm font-bold disabled:opacity-40">
-                            {camera.status === "requesting" ? "Cancel camera test" : camera.status === "testing" ? "Stop camera test" : "Test camera"}
-                        </button>
-                        <p role="status"
-                           className="mt-3 text-xs text-muted">{camera.status === "testing" ? "Camera preview active." : camera.status === "requesting" ? "Allow camera access in your browser." : "Camera is off."}</p>
-                        {camera.error && <p role="alert" className="mt-3 text-sm text-red-700">{camera.error}</p>}
                     </section>
 
                     <aside className={`${panelClass} p-6 sm:p-8`}>
@@ -378,7 +347,7 @@ function ReadyContent({id}: { id: string }) {
                                 <h3 className="text-sm font-bold">Your privacy matters</h3>
                                 <p className="mt-2 text-sm leading-7 text-muted">
                                     Nothing is being recorded on this screen. The microphone
-                                    test only measures your input level locally. Camera preview is local too.
+                                    test only measures your input level locally.
                                 </p>
                             </div>
                         </div>
@@ -399,7 +368,7 @@ function ReadyContent({id}: { id: string }) {
                             </h2>
 
                             <p className="mt-2 text-sm leading-7 text-muted">
-                                After starting, you will be asked to agree to interview recording before answering
+                                After starting, you will be asked to agree to microphone and camera recording before answering
                                 questions.
                             </p>
                         </div>
@@ -410,7 +379,7 @@ function ReadyContent({id}: { id: string }) {
                                 className="min-h-14 shrink-0 rounded-xl bg-brand px-7 py-4 text-sm font-bold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
                             {starting ? "Starting interview…" : startAction(session.status)}
                         </button>
-                        <p className="text-xs text-muted">Test both devices and speak into the microphone to enable this
+                        <p className="text-xs text-muted">Test your microphone and speak into it to enable this
                             action.</p>
                         {startError &&
                             <p role="alert" className="text-sm text-red-700">{startError} Check the session status
@@ -420,7 +389,6 @@ function ReadyContent({id}: { id: string }) {
                                 setNeedsStatusCheck(false);
                                 setStartError("");
                                 microphone.stop();
-                                camera.stop();
                                 reload();
                             }}>Check session status</button>}
                     </div>

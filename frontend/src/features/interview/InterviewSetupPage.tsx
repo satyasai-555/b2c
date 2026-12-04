@@ -5,6 +5,7 @@ import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
 
 import Footer from "../landing/LandingComponents/Footer";
 import InterviewHeader from "../../components/layout/InterviewHeader";
+import { useCvAnalysis } from "../cv/CvAnalysisContext";
 import { useCandidateSession } from "../../hooks/useCandidateSession";
 
 import InterviewModeSelector from "./components/InterviewModeSelector";
@@ -43,6 +44,8 @@ export default function InterviewSetupPage(dependencies: InterviewSetupDependenc
 
 function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies) {
   const navigate = useNavigate();
+  const { cvId, uploadPhase } = useCvAnalysis();
+  const { prepareInterviewCv } = useCandidateSession();
 
   // Interview mode
   const [mode, setMode] = useState<InterviewMode>("role");
@@ -325,7 +328,11 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
     createRequest.current = controller;
     setSetupLoading(true);
     setSetupError(null);
+    let creationAttempted = false;
     try {
+      await prepareInterviewCv(cvId, uploadPhase, controller.signal);
+      controller.signal.throwIfAborted();
+      creationAttempted = true;
       const session = await interviewApiClient.createSession(request, controller.signal);
       if (controller.signal.aborted) return;
       const id = configuredSessionId(session, request);
@@ -334,6 +341,10 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
       navigate(destination);
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (!creationAttempted) {
+        setSetupError("Unable to create the interview.");
+        return;
+      }
       const uncertain = !(error instanceof InterviewApiError) ||
           error.code === "NETWORK_ERROR" || error.code === "INVALID_RESPONSE" || error.status >= 500;
       setCreationUncertain(uncertain);

@@ -35,8 +35,8 @@ export function startAction(status: InterviewStatus): "Start Interview" | "Recov
     }
 }
 
-export function canStart(status: InterviewStatus | undefined, microphoneReady: boolean, cameraReady: boolean, busy: boolean, needsStatusCheck: boolean): boolean {
-    return status !== undefined && startAction(status) !== null && microphoneReady && cameraReady && !busy && !needsStatusCheck;
+export function canStart(status: InterviewStatus | undefined, microphoneReady: boolean, busy: boolean, needsStatusCheck: boolean): boolean {
+    return status !== undefined && startAction(status) !== null && microphoneReady && !busy && !needsStatusCheck;
 }
 
 export function verifiedStart(response: InterviewStartResponse, id: string): InterviewStartResponse {
