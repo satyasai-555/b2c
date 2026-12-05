@@ -10,7 +10,7 @@ async function client(fetch) {
     const modules = new Map();
     function load(path) {
         if (!modules.has(path)) modules.set(path, new SourceTextModule(readFileSync(path,'utf8'), {
-            context, identifier:path, initializeImportMeta(meta) { meta.env = {VITE_CV_API_BASE_URL:'https://java.example.invalid'}; }
+            context, identifier:path, initializeImportMeta(meta) { meta.env = {VITE_JAVA_API_BASE_URL:'https://java.example.invalid'}; }
         }));
         return modules.get(path);
     }

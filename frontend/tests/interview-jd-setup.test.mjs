@@ -25,4 +25,4 @@ test('unconfirmed value rejected',()=>assert.throws(()=>confirmJdPatch(jd,jd,{jo
 test('GET without provenance leaves populated fields read-only',()=>assert.equal(canEditJdField({...jd,jobTitle:'Engineer'},'jobTitle',[]),false));
 test('cannot clear confirmed populated field',()=>assert.throws(()=>buildJdPatch({...jd,jobTitle:'Engineer'},{jobTitle:''},['jobTitle'])));
 test('missing title blocks creation',()=>assert.equal(buildSetupRequest('jd',context,mapJdContext(jd),['Java']),null));
-test('saved title enables session request with preserved selected skills',()=>assert.deepEqual(buildSetupRequest('jd',context,mapJdContext({...jd,jobTitle:'Engineer'}),['SQL']),{cvId:context.cvId,selectedSkills:['SQL'],interviewType:'JD_BASED',jdId:jd.jdId,targetRole:null,minExperience:null,maxExperience:null}));
+test('saved title enables session request with preserved selected skills',()=>assert.deepEqual(buildSetupRequest('jd',context,mapJdContext({...jd,jobTitle:'Engineer'}),['SQL']),{selectedSkills:['SQL'],interviewType:'JD_BASED',jdId:jd.jdId,targetRole:null,minExperience:null,maxExperience:null}));

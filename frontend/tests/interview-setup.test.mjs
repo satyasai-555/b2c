@@ -5,12 +5,12 @@ const { buildSetupRequest, normalizeRoleContext, normalizeSkills, configuredSess
 const cvId = '111111111111411181111111';
 const jdId = '222222222222422282222222';
 const id = '333333333333433383333333';
-const context = { cvId, roleContext: {targetRole:' Java Developer ',minExperience:3,maxExperience:5} };
+const context = { roleContext: {targetRole:' Java Developer ',minExperience:3,maxExperience:5} };
 const jd = {jdId,jobTitle:'Engineer',suggestedSkills:['Java'],alsoConsider:[]};
-const roleRequest = {cvId, selectedSkills:['Java'], interviewType:'ROLE_BASED', jdId:null,targetRole:'Java Developer',minExperience:3,maxExperience:5};
+const roleRequest = {selectedSkills:['Java'], interviewType:'ROLE_BASED', jdId:null,targetRole:'Java Developer',minExperience:3,maxExperience:5};
 test('role request matches Java DTO',()=>assert.deepEqual(buildSetupRequest('role',context,null,[' Java ']),roleRequest));
-test('JD request excludes role fields',()=>assert.deepEqual(buildSetupRequest('jd',{cvId,roleContext:null},jd,['Java']),{cvId,selectedSkills:['Java'],interviewType:'JD_BASED',jdId,targetRole:null,minExperience:null,maxExperience:null}));
-for(const [name,ctx] of [['missing context',null],['invalid CV',{...context,cvId:'demo'}],['missing role',{cvId,roleContext:null}],['unknown max',{...context,roleContext:{...context.roleContext,maxExperience:null}}],['reversed experience',{...context,roleContext:{...context.roleContext,maxExperience:1}}],['fractional experience',{...context,roleContext:{...context.roleContext,minExperience:1.5}}],['blank role',{...context,roleContext:{...context.roleContext,targetRole:'  '}}]]) test(name,()=>assert.equal(buildSetupRequest('role',ctx,null,['Java']),null));
+test('JD request excludes CV and role fields',()=>assert.deepEqual(buildSetupRequest('jd',{roleContext:null},jd,['Java']),{selectedSkills:['Java'],interviewType:'JD_BASED',jdId,targetRole:null,minExperience:null,maxExperience:null}));
+for(const [name,ctx] of [['missing context',null],['missing role',{roleContext:null}],['unknown max',{...context,roleContext:{...context.roleContext,maxExperience:null}}],['reversed experience',{...context,roleContext:{...context.roleContext,maxExperience:1}}],['fractional experience',{...context,roleContext:{...context.roleContext,minExperience:1.5}}],['blank role',{...context,roleContext:{...context.roleContext,targetRole:'  '}}]]) test(name,()=>assert.equal(buildSetupRequest('role',ctx,null,['Java']),null));
 test('missing JD rejected',()=>assert.equal(buildSetupRequest('jd',context,null,['Java']),null));
 test('invalid JD identifier rejected',()=>assert.equal(buildSetupRequest('jd',context,{...jd,jdId:'bad'},['Java']),null));
 test('missing job title rejected',()=>assert.equal(buildSetupRequest('jd',context,{...jd,jobTitle:''},['Java']),null));
@@ -18,6 +18,7 @@ test('empty skills rejected',()=>assert.equal(buildSetupRequest('role',context,n
 test('more than 15 skills rejected',()=>assert.equal(buildSetupRequest('role',context,null,Array.from({length:16},(_,i)=>`skill ${i}`)),null));
 test('skills normalize and deduplicate',()=>assert.deepEqual(normalizeSkills([' Java ','java','Spring   Boot','','x'.repeat(61)]),['Java','Spring Boot']));
 test('zero years is a valid range',()=>assert.deepEqual(normalizeRoleContext({targetRole:'Engineer',minExperience:0,maxExperience:0}),{targetRole:'Engineer',minExperience:0,maxExperience:0}));
-const response={...roleRequest,interviewSessionId:id,status:'CONFIGURED'};
+const response={...roleRequest,cvId,interviewSessionId:id,status:'CONFIGURED'};
 test('configured session handoff',()=>assert.equal(configuredSessionId(response,roleRequest),id));
-for(const [name,patch] of [['invalid session ID',{interviewSessionId:'bad'}],['wrong status',{status:'STARTED'}],['wrong CV',{cvId:jdId}],['wrong type',{interviewType:'JD_BASED'}],['wrong JD',{jdId}]]) test(name,()=>assert.throws(()=>configuredSessionId({...response,...patch},roleRequest)));
+test('server-selected valid CV is accepted',()=>assert.equal(configuredSessionId({...response,cvId:jdId},roleRequest),id));
+for(const [name,patch] of [['invalid session ID',{interviewSessionId:'bad'}],['wrong status',{status:'STARTED'}],['invalid CV',{cvId:'bad'}],['wrong type',{interviewType:'JD_BASED'}],['wrong JD',{jdId}]]) test(name,()=>assert.throws(()=>configuredSessionId({...response,...patch},roleRequest)));
