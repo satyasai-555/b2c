@@ -135,7 +135,7 @@ export class RecordingUpload {
                     delete this.receipts[type];
                 } catch { this.part(type, { phase: "verify-pending", message: "Verification not confirmed. Retry verification only." }); }
             }
-        } catch { this.publish({ error: "Unable to confirm the terminal interview status. Check status before retrying." }); }
+        } catch { this.publish({ error: "Unable to confirm interview completion. Please retry the upload." }); }
         finally {
             if (this.controller === controller) this.controller = null;
             if (uploadsVerified(this.current)) this.bound = null;

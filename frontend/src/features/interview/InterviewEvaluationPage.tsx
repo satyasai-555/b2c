@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import InterviewHeader from "../../components/layout/InterviewHeader";
 import { useKeycloak } from "../../components/auth/KeycloakProvider";
-import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
 import { interviewApiClient } from "../../services/interviewApiClient";
-import { readSessionId, sessionUrl } from "./readySession";
+import { readSessionId } from "./readySession";
 import { safeInterviewError } from "./useReadySession";
 import { evaluationAction, generateEvaluation, readEvaluation } from "./interviewCompletion";
 import InterviewReportPage from "../report/InterviewReportPage";
@@ -31,7 +30,12 @@ function Evaluation({ id, subject }: { id: string; subject: string }) {
         const c = new AbortController(); request.current = c; setBusy("read"); setError(""); setValue(null);
         try {
             const result = await readEvaluation(interviewApiClient, id, c.signal);
-            if (!c.signal.aborted) setValue(result);
+            if (c.signal.aborted) return;
+            if (result.session.status === "COMPLETED" && result.session.interviewEvaluationStatus === "NOT_STARTED") {
+                setBusy("generate");
+                const generated = await generateEvaluation(interviewApiClient, result, id, c.signal);
+                if (!c.signal.aborted) setValue(generated);
+            } else setValue(result);
         } catch (cause) { if (!c.signal.aborted) setError(safeInterviewError(cause)); }
         finally { if (request.current === c) { request.current = null; setBusy(null); } }
     }, [id]);
@@ -53,17 +57,17 @@ function Evaluation({ id, subject }: { id: string; subject: string }) {
     const status = value?.session.interviewEvaluationStatus;
     const completed = value?.session.status === "COMPLETED";
     if (value?.report) return <InterviewReportPage model={buildReportModel(value, id)} subject={subject} />;
-    return <div className="min-h-screen bg-[#f8faff] text-[#202052]"><InterviewNavigationGuard active={busy === "generate"} /><InterviewHeader /><main className="wrap py-12">
+    return <div className="min-h-screen bg-[#f8faff] text-[#202052]"><InterviewHeader /><main className="wrap py-12">
         <section className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm sm:p-10" aria-busy={busy !== null}>
             <p className="text-xs font-bold uppercase tracking-widest text-brand">Interview feedback</p>
             <h1 className="text-3xl font-bold">Interview evaluation</h1>
             {busy && <div role="status" className="rounded-xl bg-indigo-50 p-5"><span aria-hidden="true" className="mr-3 inline-block size-5 animate-spin rounded-full border-2 border-indigo-200 border-t-[#534db6] align-middle" />{busy === "read" ? "Checking saved evaluation…" : "Preparing your feedback. AI analysis is synchronous; please keep this page open."}</div>}
             {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
             {value && !completed && <p role="status">{value.session.status === "TERMINATED" ? "This interview was terminated. No evaluation is available." : "Complete the interview before generating an evaluation."}</p>}
-            {completed && status === "NOT_STARTED" && <p>Your answers are saved. Generate your evaluation when ready.</p>}
+            {completed && status === "NOT_STARTED" && <p>Your answers are saved. Your report is ready to prepare.</p>}
             {completed && status === "PROCESSING" && <p role="status">Evaluation is processing or awaiting recovery. Check status again, or explicitly request recovery of an already saved report. Recovery does not initiate a second AI request for a PROCESSING claim.</p>}
             {completed && status === "FAILED" && <p role="status">The server marked evaluation failed. You may explicitly retry using the existing evaluation API.</p>}
-            <div className="flex flex-wrap items-center gap-3">{action && <button type="button" className={primary} disabled={busy !== null} onClick={() => void generate()}>{action}</button>}<button type="button" className={secondary} disabled={busy !== null} onClick={() => void check()}>Check evaluation status</button>{busy !== "generate" && <Link to={sessionUrl(id)} className="font-semibold text-brand underline">Interview status</Link>}</div>
+            <div className="flex flex-wrap items-center gap-3">{action && <button type="button" className={primary} disabled={busy !== null} onClick={() => void generate()}>{action}</button>}<button type="button" className={secondary} disabled={busy !== null} onClick={() => void check()}>Check evaluation status</button></div>
         </section>
     </main></div>;
 }

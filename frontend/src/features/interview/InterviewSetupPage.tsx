@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useKeycloak } from "../../components/auth/KeycloakProvider";
-import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
 
 import Footer from "../landing/LandingComponents/Footer";
 import InterviewHeader from "../../components/layout/InterviewHeader";
@@ -91,7 +90,6 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
   const [setupLoading, setSetupLoading] = useState(false);
   const [creationUncertain, setCreationUncertain] = useState(false);
   const createRequest = useRef<AbortController | null>(null);
-  const allowedNavigation = useRef<string | null>(null);
   const jdRequest = useRef<AbortController | null>(null);
 
   useEffect(() => () => {
@@ -337,7 +335,6 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
       if (controller.signal.aborted) return;
       const id = configuredSessionId(session, request);
       const destination = `/interview/ready?interviewSessionId=${encodeURIComponent(id)}`;
-      allowedNavigation.current = destination;
       navigate(destination);
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -359,7 +356,6 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
 
   return (
       <div className="min-h-screen bg-white text-[#202052]">
-        <InterviewNavigationGuard active={busy || creationUncertain || jdDirty || jdNeedsRefresh} allow={allowedNavigation} />
         <InterviewHeader
             onRefer={() => navigate("/refer")}
         />

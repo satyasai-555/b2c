@@ -21,7 +21,6 @@ import {useCandidateSession} from "../../hooks/useCandidateSession";
 import {useKeycloak} from "../../components/auth/KeycloakProvider";
 import {interviewApiClient} from "../../services/interviewApiClient";
 import {keycloak} from "../../services/keycloak";
-import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
 import {prepareExecutionHandoff} from "./executionHandoff";
 import {canStart, questionCountLabel, readSessionId, sessionUrl, startAction, verifiedStart} from "./readySession";
 import {safeInterviewError, useReadySession} from "./useReadySession";
@@ -53,7 +52,6 @@ function ReadyContent({id}: { id: string }) {
     const [startError, setStartError] = useState("");
     const [needsStatusCheck, setNeedsStatusCheck] = useState(false);
     const request = useRef<AbortController | null>(null);
-    const allowedNavigation = useRef<string | null>(null);
     useEffect(() => () => request.current?.abort(), []);
     const testing = microphone.status === "testing";
     const requesting = microphone.status === "requesting";
@@ -81,11 +79,9 @@ function ReadyContent({id}: { id: string }) {
             if (keycloak.tokenParsed?.sub !== subject) throw new Error("Candidate authentication changed.");
             const micId = microphone.deviceId || null;
             microphone.stop();
-            // Wait until the Ready lease is released before the execution route requests it.
             if (controller.signal.aborted || keycloak.tokenParsed?.sub !== subject) return;
             prepareExecutionHandoff(subject, id, result, micId, null);
             const destination = sessionUrl(id);
-            allowedNavigation.current = destination;
             navigate(destination, {replace: true});
         } catch (cause) {
             if (controller.signal.aborted) return;
@@ -100,7 +96,7 @@ function ReadyContent({id}: { id: string }) {
     if (loading || !session) return <main className="wrap py-16">
         <h1 className="heading">Interview readiness</h1>
         <p role={error ? "alert" : "status"}>{loading ? "Loading your interview…" : error}</p>
-        {!loading && <button type="button" className="primary mt-6" onClick={reload}>Check session status</button>}
+        {!loading && <button type="button" className="primary mt-6" onClick={reload}>Retry</button>}
         <Link to="/" className="ml-4 underline">Return home</Link>
     </main>;
     if (!startAction(session.status)) return <main className="wrap py-16">
@@ -108,17 +104,12 @@ function ReadyContent({id}: { id: string }) {
         <p role="status">This interview is {session.status.replaceAll("_", " ").toLowerCase()}. It cannot be started
             from this screen.</p>
         {session.status === "START_FAILED" &&
-            <p className="mt-2 text-sm text-muted">Use the session status page to end this session. Starting a failed
-                session is not supported here.</p>}
-        <button type="button" className="primary mt-6" onClick={reload}>Check session status</button>
-        <Link to={sessionUrl(id)} className="ml-4 underline">View session status</Link>
+            <p className="mt-2 text-sm text-muted">Starting a failed session is not supported here.</p>}
+        <button type="button" className="primary mt-6" onClick={reload}>Retry</button>
     </main>;
 
     return (
         <div className="min-h-screen bg-white text-[#202052]">
-            <InterviewNavigationGuard
-                active={starting || needsStatusCheck || microphone.status === "requesting" || microphone.status === "testing"}
-                allow={allowedNavigation}/>
             <InterviewHeader/>
 
             <main className="wrap py-10 sm:py-12">
@@ -390,7 +381,7 @@ function ReadyContent({id}: { id: string }) {
                                 setStartError("");
                                 microphone.stop();
                                 reload();
-                            }}>Check session status</button>}
+                            }}>Retry</button>}
                     </div>
                 </section>
             </main>

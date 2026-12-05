@@ -1,0 +1,13 @@
+.interview-wave-bar {
+  transform-origin: center;
+  animation: interview-wave 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes interview-wave {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interview-wave-bar { animation: none; }
+}
