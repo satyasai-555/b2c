@@ -31,12 +31,12 @@ app:
 integrations:
   ai:
     cv-parsing:
-      enabled: true
-      mock-enabled: true
+      enabled: ${AI_CV_PARSING_ENABLED:true}
+      mock-enabled: ${AI_CV_PARSING_MOCK_ENABLED:true}
 
     cv-analysis:
-      enabled: true
-      mock-enabled: true
+      enabled: ${AI_CV_ANALYSIS_ENABLED:true}
+      mock-enabled: ${AI_CV_ANALYSIS_MOCK_ENABLED:true}
 
     role-skills:
       enabled: ${AI_ROLE_SKILLS_ENABLED:true}
@@ -51,8 +51,8 @@ integrations:
       mock-enabled: ${AI_QUESTION_GENERATION_MOCK_ENABLED:true}
 
     next-question:
-      enabled: true
-      mock: true
+      enabled: ${AI_NEXT_QUESTION_ENABLED:true}
+      mock: ${AI_NEXT_QUESTION_MOCK:true}
 
     interview-analysis:
       enabled: ${AI_INTERVIEW_ANALYSIS_ENABLED:true}

@@ -79,6 +79,8 @@ public class CvParsingClientConfiguration {
             CloseableHttpClient httpClient,
             @Value("${integrations.ai.cv-parsing.read-timeout}")
             Duration readTimeout,
+            @Value("${integrations.ai.internal-timeout}")
+            Duration aiInternalTimeout,
             @Value("${integrations.ai.cv-parsing.pool-acquire-timeout}")
             Duration poolAcquireTimeout,
             @Value("${integrations.ai.cv-parsing.auth-header}")
@@ -87,19 +89,21 @@ public class CvParsingClientConfiguration {
             String authValue
     ) {
         requirePositive(readTimeout, "read-timeout");
+        requirePositive(aiInternalTimeout, "AI internal-timeout");
+        if (readTimeout.compareTo(aiInternalTimeout) <= 0) {
+            throw new IllegalArgumentException("CV parsing read-timeout must exceed AI internal-timeout");
+        }
         requirePositive(poolAcquireTimeout, "pool-acquire-timeout");
 
-        if (authHeader == null
-                || !authHeader.matches("[A-Za-z0-9-]+")) {
+        if (authHeader != null && !authHeader.isBlank()
+                && !authHeader.matches("[A-Za-z0-9-]+")) {
             throw new IllegalArgumentException(
                     "A valid AI authentication header name is required"
             );
         }
 
-        if (authValue == null
-                || authValue.isBlank()
-                || authValue.contains("\r")
-                || authValue.contains("\n")) {
+        if (authValue != null && !authValue.isBlank()
+                && (authValue.contains("\r") || authValue.contains("\n"))) {
             throw new IllegalArgumentException(
                     "A valid AI authentication header value is required"
             );
@@ -111,20 +115,28 @@ public class CvParsingClientConfiguration {
         requestFactory.setReadTimeout(readTimeout);
         requestFactory.setConnectionRequestTimeout(poolAcquireTimeout);
 
-        RestClient restClient = builder
-                .requestFactory(requestFactory)
-                .defaultHeader(authHeader, authValue)
+        RestClient.Builder configuredBuilder = builder.requestFactory(requestFactory);
+        if (authHeader != null && !authHeader.isBlank()) {
+            if (authValue == null || authValue.isBlank()) {
+                throw new IllegalArgumentException("AI authentication value is required");
+            }
+            configuredBuilder.defaultHeader(authHeader, authValue);
+        } else if (authValue != null && !authValue.isBlank()) {
+            throw new IllegalArgumentException("AI authentication header is required");
+        }
+
+        RestClient restClient = configuredBuilder
                 .defaultStatusHandler(
                         status -> !status.is2xxSuccessful(),
                         (request, response) -> {
-                            // Do not copy an AI error body into exceptions:
-                            // it may contain CV data or other sensitive content.
+                            // Keep only the small JSON error body required by the AI contract.
+                            byte[] errorBody = response.getBody().readNBytes(513);
                             throw new RestClientResponseException(
                                     "AI returned a non-success HTTP status",
                                     response.getStatusCode().value(),
                                     "",
-                                    null,
-                                    new byte[0],
+                                    response.getHeaders(),
+                                    errorBody,
                                     StandardCharsets.UTF_8
                             );
                         }

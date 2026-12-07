@@ -46,6 +46,8 @@ public class JdParsingClientConfiguration {
 
             @Value("${integrations.ai.jd-parsing.read-timeout-ms}")
             long readTimeoutMs,
+            @Value("${integrations.ai.internal-timeout}")
+            java.time.Duration aiInternalTimeout,
 
             @Value("${integrations.ai.jd-parsing.connection-request-timeout-ms}")
             long connectionRequestTimeoutMs,
@@ -59,6 +61,11 @@ public class JdParsingClientConfiguration {
     ) {
 
         log.info("Initializing JD parsing HTTP client");
+
+        if (aiInternalTimeout.isNegative() || aiInternalTimeout.isZero()
+                || readTimeoutMs <= aiInternalTimeout.toMillis()) {
+            throw new IllegalArgumentException("JD parsing read-timeout must exceed AI internal-timeout");
+        }
 
         if (connectTimeoutMs <= 0
                 || readTimeoutMs <= 0

@@ -8,6 +8,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.welhire.b2c.interview.exceptions.JdParsingException;
 import org.welhire.b2c.interview.internal.ai.dto.JdParsingRequest;
 import org.welhire.b2c.interview.internal.ai.dto.JdParsingResponse;
+import org.welhire.b2c.shared.ai.AiServiceError;
 
 import java.net.URI;
 import java.util.List;
@@ -148,6 +149,10 @@ public class JdParsingClient {
             );
 
         } catch (RestClientResponseException exception) {
+            AiServiceError aiError = AiServiceError.from(exception);
+            if (aiError != null) {
+                throw aiError;
+            }
 
             log.error(
                     "JD parsing AI service returned HTTP error. " +

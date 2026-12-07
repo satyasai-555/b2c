@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.welhire.b2c.cv.exceptions.CvParsingException;
 import org.welhire.b2c.cv.internal.ai.dto.CvParsingRequest;
 import org.welhire.b2c.cv.internal.ai.dto.CvParsingResponse;
+import org.welhire.b2c.shared.ai.AiServiceError;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -123,6 +124,10 @@ public class CvParsingClient {
             return response;
 
         } catch (RestClientResponseException exception) {
+            AiServiceError aiError = AiServiceError.from(exception);
+            if (aiError != null) {
+                throw aiError;
+            }
             throw failure(
                     cvId,
                     Code.HTTP_ERROR,

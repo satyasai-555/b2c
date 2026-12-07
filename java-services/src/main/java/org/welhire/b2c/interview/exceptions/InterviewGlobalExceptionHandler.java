@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.welhire.b2c.shared.ai.AiServiceError;
 import org.welhire.b2c.interview.internal.web.controller.InterviewSessionController;
 import org.welhire.b2c.interview.internal.web.controller.JdParsingController;
 import org.welhire.b2c.interview.internal.web.controller.InterviewSetupController;
@@ -26,6 +27,12 @@ import java.util.Map;
         }
 )
 public class InterviewGlobalExceptionHandler {
+
+    @ExceptionHandler(AiServiceError.class)
+    public ResponseEntity<Map<String, String>> handleAiServiceError(AiServiceError exception) {
+        return ResponseEntity.status(exception.getStatus())
+                .body(Map.of("error", exception.getMessage()));
+    }
 
     @ExceptionHandler(RoleSkillsException.class)
     public ResponseEntity<InterviewError> handleRoleSkillsException(

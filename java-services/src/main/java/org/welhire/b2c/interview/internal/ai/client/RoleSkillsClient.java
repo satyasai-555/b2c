@@ -7,6 +7,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.welhire.b2c.interview.exceptions.RoleSkillsException;
 import org.welhire.b2c.interview.internal.ai.dto.RoleSkillsRequest;
 import org.welhire.b2c.interview.internal.ai.dto.RoleSkillsResponse;
+import org.welhire.b2c.shared.ai.AiServiceError;
 
 import java.net.URI;
 import java.util.List;
@@ -80,6 +81,10 @@ public class RoleSkillsClient {
             );
 
         } catch (RestClientResponseException ex) {
+            AiServiceError aiError = AiServiceError.from(ex);
+            if (aiError != null) {
+                throw aiError;
+            }
 
             log.error(
                     "Role skills AI returned HTTP error. " +
@@ -148,9 +153,12 @@ public class RoleSkillsClient {
             throw invalidRequest("Role skills request is required");
         }
 
-        if (request.targetRole() == null
-                || request.targetRole().isBlank()) {
-            throw invalidRequest("Target role is required");
+        if (request.targetRole() == null) {
+            throw invalidRequest("Target role must be 2-120 characters");
+        }
+        String normalizedRole = request.targetRole().strip().replaceAll("\\s+", " ");
+        if (normalizedRole.length() < 2 || normalizedRole.length() > 120) {
+            throw invalidRequest("Target role must be 2-120 characters");
         }
 
         if (request.minExperience() == null

@@ -13,10 +13,20 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.welhire.b2c.cv.internal.web.controller.CvUploadController;
 import org.welhire.b2c.guest.exceptions.InvalidGuestCredentialException;
+import org.welhire.b2c.shared.ai.AiServiceError;
+
+import java.util.Map;
 
 @Slf4j
 @RestControllerAdvice(assignableTypes = CvUploadController.class)
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AiServiceError.class)
+    public ResponseEntity<Map<String, String>> handleAiServiceError(AiServiceError exception) {
+        return ResponseEntity.status(exception.getStatus())
+                .cacheControl(CacheControl.noStore())
+                .body(Map.of("error", exception.getMessage()));
+    }
 
     @ExceptionHandler(CvUploadException.class)
     public ResponseEntity<UploadError> handleCvUpload(

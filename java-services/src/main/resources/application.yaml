@@ -91,6 +91,7 @@ management:
 
 integrations:
   ai:
+    internal-timeout: ${AI_INTERNAL_TIMEOUT:120s}
 
     # Integration for CV parsing
     cv-parsing:
@@ -101,7 +102,7 @@ integrations:
       path: ${AI_CV_PARSING_PATH:/cv_parsing/}
 
       connect-timeout: 5s
-      read-timeout: 120s
+      read-timeout: ${AI_CV_PARSING_READ_TIMEOUT:180s}
       pool-acquire-timeout: 5s
 
       max-file-bytes: ${app.cv.max-file-bytes}
@@ -128,9 +129,9 @@ integrations:
       enabled: ${AI_ROLE_SKILLS_ENABLED:false}
       mock-enabled: ${AI_ROLE_SKILLS_MOCK_ENABLED:false}
       base-url: ${AI_ROLE_SKILLS_BASE_URL:}
-      path: ${AI_ROLE_SKILLS_PATH:}
+      path: ${AI_ROLE_SKILLS_PATH:/ai/v1/interview/role-skills/suggestions}
       connect-timeout: ${AI_ROLE_SKILLS_CONNECT_TIMEOUT:5s}
-      read-timeout: ${AI_ROLE_SKILLS_READ_TIMEOUT:60s}
+      read-timeout: ${AI_ROLE_SKILLS_READ_TIMEOUT:180s}
       connection-request-timeout: ${AI_ROLE_SKILLS_CONNECTION_REQUEST_TIMEOUT:5s}
       max-connections: ${AI_ROLE_SKILLS_MAX_CONNECTIONS:50}
       max-connections-per-route: ${AI_ROLE_SKILLS_MAX_CONNECTIONS_PER_ROUTE:20}
@@ -144,7 +145,7 @@ integrations:
       path: ${AI_JD_PARSING_PATH:/jd_parsing_main/}
 
       connect-timeout-ms: ${AI_JD_PARSING_CONNECT_TIMEOUT_MS:5000}
-      read-timeout-ms: ${AI_JD_PARSING_READ_TIMEOUT_MS:120000}
+      read-timeout-ms: ${AI_JD_PARSING_READ_TIMEOUT_MS:180000}
       connection-request-timeout-ms: ${AI_JD_PARSING_CONNECTION_REQUEST_TIMEOUT_MS:5000}
 
       max-connections: ${AI_JD_PARSING_MAX_CONNECTIONS:50}
@@ -157,8 +158,8 @@ integrations:
 
       base-url: ${AI_QUESTION_GENERATION_BASE_URL:}
 
-      role-based-path: ${AI_QUESTION_GENERATION_ROLE_BASED_PATH:}
-      jd-based-path: ${AI_QUESTION_GENERATION_JD_BASED_PATH:}
+      role-based-path: ${AI_QUESTION_GENERATION_ROLE_BASED_PATH:/ai/v1/interview/questions}
+      jd-based-path: ${AI_QUESTION_GENERATION_JD_BASED_PATH:/ai/v1/interview/questions}
 
       connect-timeout-ms: ${AI_QUESTION_GENERATION_CONNECT_TIMEOUT_MS:5000}
       read-timeout-ms: ${AI_QUESTION_GENERATION_READ_TIMEOUT_MS:120000}

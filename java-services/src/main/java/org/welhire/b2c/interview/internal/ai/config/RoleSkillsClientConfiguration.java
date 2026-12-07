@@ -45,6 +45,8 @@ public class RoleSkillsClientConfiguration {
 
             @Value("${integrations.ai.role-skills.read-timeout}")
             Duration readTimeout,
+            @Value("${integrations.ai.internal-timeout}")
+            Duration aiInternalTimeout,
 
             @Value("${integrations.ai.role-skills.connection-request-timeout}")
             Duration connectionRequestTimeout,
@@ -57,6 +59,10 @@ public class RoleSkillsClientConfiguration {
     ) {
 
         log.info("Initializing Role Skills AI HTTP client");
+        if (aiInternalTimeout.isNegative() || aiInternalTimeout.isZero()
+                || readTimeout.compareTo(aiInternalTimeout) <= 0) {
+            throw new IllegalArgumentException("Role skills read-timeout must exceed AI internal-timeout");
+        }
 
         log.debug(
                 "Role Skills HTTP client configuration: " +
