@@ -3,7 +3,7 @@ import type { RecordingContentType, RecordingType } from "../types/interviewReco
 export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 export const CHUNK_INTERVAL_MS = 1000;
-export type CapturePhase = "idle" | "acquiring" | "recording" | "stopping" | "ready" | "uploaded" | "failed";
+export type CapturePhase = "idle" | "acquiring" | "recording" | "paused" | "stopping" | "ready" | "uploaded" | "failed";
 export type CapturedRecording = { type: RecordingType; contentType: RecordingContentType; blob: Blob };
 export type CaptureEnd = "answered" | "terminated";
 export type CaptureResult = { reason: CaptureEnd; audio: CapturedRecording; video: CapturedRecording; startedAt: number; stoppedAt: number };
@@ -129,20 +129,30 @@ export class InterviewCapture {
     }
     interrupt(): void {
         if (this.current.phase === "acquiring") { this.cancelAcquisition(); return; }
-        if (this.current.phase === "recording" || this.current.phase === "stopping") this.fail("Recording interrupted. The incomplete recording was discarded.");
+        if (this.current.phase === "recording" || this.current.phase === "paused" || this.current.phase === "stopping") this.fail("Recording interrupted. The incomplete recording was discarded.");
     }
     stop(reason: CaptureEnd): void {
         if (this.current.phase === "acquiring") { this.cancelAcquisition(); return; }
-        if (this.current.phase !== "recording") return;
+        if (this.current.phase !== "recording" && this.current.phase !== "paused") return;
         this.endReason = reason;
         this.publish({ phase: "stopping" });
         this.timer = setTimeout(() => this.fail("Recording finalization timed out."), 15_000);
         try {
             for (const part of [...this.parts]) {
-                if (part.recorder.state !== "recording") throw new Error("Recorder not active.");
+                if (part.recorder.state !== "recording" && part.recorder.state !== "paused") throw new Error("Recorder not active.");
                 part.recorder.stop();
             }
         } catch { this.fail("Unable to finalize recordings."); }
+    }
+    pause(): void {
+        if (this.current.phase !== "recording") return;
+        for (const part of this.parts) if (part.recorder.state === "recording") part.recorder.pause();
+        this.publish({ phase: "paused" });
+    }
+    resume(): void {
+        if (this.current.phase !== "paused") return;
+        for (const part of this.parts) if (part.recorder.state === "paused") part.recorder.resume();
+        this.publish({ phase: "recording" });
     }
     private finalize() {
         try {

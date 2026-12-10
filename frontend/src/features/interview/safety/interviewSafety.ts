@@ -9,6 +9,14 @@ export function acquireSessionLease(manager: Pick<LockManager, "request"> | unde
     let unlock!: () => void;
     const hold = new Promise<void>(resolve => { unlock = resolve; });
     const name = `welhire:interview:${id.toLowerCase()}`;
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(name) : null;
+    channel?.addEventListener("message", event => {
+        if (event.data?.type === "request-control" && owns) {
+            released = true;
+            owns = false;
+            unlock();
+        }
+    });
     let done: Promise<unknown> = Promise.resolve();
     const publish = (state: LockState) => { if (!released) notify(state); };
     if (!manager) publish("unavailable");
@@ -32,7 +40,7 @@ export function acquireSessionLease(manager: Pick<LockManager, "request"> | unde
 
 export function executionNavigationRisk(input: { active: boolean; requestPending: boolean; unresolved: boolean; speechBusy: boolean; uploadBusy: boolean; phase: CapturePhase }): boolean {
     return input.active || input.requestPending || input.unresolved || input.speechBusy || input.uploadBusy
-        || ["acquiring", "recording", "stopping", "ready"].includes(input.phase);
+        || ["acquiring", "recording", "paused", "stopping", "ready"].includes(input.phase);
 }
 
 /** Only the exact expected successful handoff may bypass a navigation warning. */

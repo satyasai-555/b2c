@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useKeycloak } from "../../components/auth/KeycloakProvider";
 import InterviewNavigationGuard from "./safety/InterviewNavigationGuard";
 
 import Footer from "../landing/LandingComponents/Footer";
 import InterviewHeader from "../../components/layout/InterviewHeader";
-import { useCandidateSession } from "../../hooks/useCandidateSession";
 
 import InterviewModeSelector from "./components/InterviewModeSelector";
 import RoleBasedSetup from "./components/RoleBasedSetup";
@@ -31,22 +30,33 @@ export type InterviewSetupDependencies = {
 };
 
 export default function InterviewSetupPage(dependencies: InterviewSetupDependencies = {}) {
-  const { user } = useCandidateSession();
   const auth = useKeycloak();
+  const [signInError, setSignInError] = useState("");
   // Discard setup state when the candidate or supplied CV/role context changes.
   const context = dependencies.candidateContext;
-  const key = JSON.stringify([auth.subject, user?.candidateId ?? user?.email ?? null,
+  const key = JSON.stringify([auth.subject,
     context?.cvId, context?.roleContext?.targetRole,
     context?.roleContext?.minExperience, context?.roleContext?.maxExperience]);
-  if (!auth.ready || !auth.authenticated || !auth.subject) return <main className="wrap py-16"><h1 className="heading">Interview setup</h1><p role="status">{auth.ready ? "Sign in with your candidate account to configure an interview." : "Checking authentication…"}</p><Link to="/" className="primary mt-6">Return home</Link></main>;
+  if (!auth.ready) return <main className="wrap py-16"><p role="status">Restoring your sign-in…</p></main>;
+  if (!auth.authenticated || !auth.subject) return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><section role="alertdialog" aria-labelledby="setup-signin-title" className="w-full max-w-lg rounded-2xl border border-indigo-100 bg-white p-7 shadow-lg"><h1 id="setup-signin-title" className="text-xl font-bold">Continue your interview setup</h1><p className="my-4 text-sm">Your sign-in is unavailable. Sign in again to restore your saved job description and continue setup.</p>{signInError && <p role="alert" className="mb-4 text-sm text-red-700">{signInError}</p>}<div className="flex flex-wrap gap-3"><button className="primary" onClick={() => void auth.login().catch(() => setSignInError("Unable to open sign-in. Please try again."))}>Sign in and continue</button><Link to="/" className="rounded-xl border border-indigo-200 px-5 py-3">Return home</Link></div></section></main>;
   return <InterviewSetupContent key={key} {...dependencies} />;
 }
 
 function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies) {
+  const auth = useKeycloak();
+  const draftKey = `welhire:jd-setup:${auth.subject}:${candidateContext?.cvId ?? ""}`;
+  const [savedJd] = useState<{id: string; skills: string[]} | null>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+      return saved && isObjectId(saved.id) && Array.isArray(saved.skills) && saved.skills.every((s: unknown) => typeof s === "string") ? saved : null;
+    } catch { return null; }
+  });
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const practiceSkill = searchParams.get("practiceSkill")?.trim() || "";
 
   // Interview mode
-  const [mode, setMode] = useState<InterviewMode>("role");
+  const [mode, setMode] = useState<InterviewMode>(savedJd ? "jd" : "role");
 
   const targetRole = candidateContext?.roleContext?.targetRole;
   const minExperience = candidateContext?.roleContext?.minExperience;
@@ -103,6 +113,31 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
   const [notice, setNotice] =
       useState<string | null>(null);
 
+  // Persist only the owner-scoped identifier and selected skills. Restore the
+  // actual parsed fields through Java rather than trusting browser storage.
+  useEffect(() => {
+    if (!savedJd) return;
+    const controller = new AbortController();
+    jdRequest.current = controller;
+    setJdLoading(true);
+    void interviewApiClient.getJd(savedJd.id, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setJd(result);
+      setJdSkills(savedJd.skills.length ? normalizeSkills(savedJd.skills).slice(0, 15) : mapJdContext(result).suggestedSkills);
+    }).catch(error => {
+      if (!controller.signal.aborted) setJdError(error instanceof InterviewApiError ? error.message : "Unable to restore your saved JD. Please try parsing again.");
+    }).finally(() => {
+      if (jdRequest.current === controller) jdRequest.current = null;
+      if (!controller.signal.aborted) setJdLoading(false);
+    });
+    return () => controller.abort();
+  }, [savedJd]);
+
+  useEffect(() => {
+    if (!jd || mode !== "jd") return;
+    try { sessionStorage.setItem(draftKey, JSON.stringify({id: jd.jdId, skills: jdSkills})); } catch { /* Storage may be disabled. */ }
+  }, [jd, jdSkills, mode, draftKey]);
+
   useEffect(() => {
 
     if (!roleContext) {
@@ -134,7 +169,9 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
 
         if (controller.signal.aborted) return;
 
-        setRoleSkills(normalizeSkills(response.suggestedSkills).slice(0, 15));
+        const suggested = normalizeSkills(response.suggestedSkills);
+        const focus = [...suggested, ...normalizeSkills(response.alsoConsider)].find(skill => skill.toLowerCase() === practiceSkill.toLowerCase());
+        setRoleSkills(focus ? [focus, ...suggested.filter(skill => skill !== focus)].slice(0, 15) : suggested.slice(0, 15));
 
         setRoleSuggestions(normalizeSkills(response.alsoConsider));
 
@@ -161,7 +198,7 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
 
     return () => controller.abort();
 
-  }, [roleContext, roleRetryVersion]);
+  }, [roleContext, roleRetryVersion, practiceSkill]);
 
   // Derived values
   const selectedSkills =
@@ -311,6 +348,7 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
 
   function handleChangeJd() {
     if (createRequest.current || jdRequest.current || creationUncertain) return;
+    try { sessionStorage.removeItem(draftKey); } catch { /* Storage may be disabled. */ }
     setJd(null);
     setJdDraft({});
     setConfirmedFields([]);
@@ -330,6 +368,7 @@ function InterviewSetupContent({ candidateContext }: InterviewSetupDependencies)
       const session = await interviewApiClient.createSession(request, controller.signal);
       if (controller.signal.aborted) return;
       const id = configuredSessionId(session, request);
+      try { sessionStorage.removeItem(draftKey); } catch { /* Storage may be disabled. */ }
       const destination = `/interview/ready?interviewSessionId=${encodeURIComponent(id)}`;
       allowedNavigation.current = destination;
       navigate(destination);

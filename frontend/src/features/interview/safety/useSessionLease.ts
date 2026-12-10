@@ -17,6 +17,16 @@ export function useSessionLease(id: string) {
         setStatus("checking");
         await current?.release();
     }
-    function retry() { if (!held()) { setStatus("checking"); setAttempt(n => n + 1); } }
+    function retry() {
+        if (!held()) {
+            if (typeof BroadcastChannel !== "undefined") {
+                const channel = new BroadcastChannel(`welhire:interview:${id.toLowerCase()}`);
+                channel.postMessage({ type: "request-control" });
+                channel.close();
+            }
+            setStatus("checking");
+            window.setTimeout(() => setAttempt(n => n + 1), 150);
+        }
+    }
     return { status, held, release, retry };
 }

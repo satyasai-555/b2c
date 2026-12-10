@@ -6,7 +6,7 @@ import { useCandidateSession } from "../../../hooks/useCandidateSession";
 import { useKeycloak } from "../../../components/auth/KeycloakProvider";
 
 export type Action = (title: string) => void;
-export default function Header(_props: { onAction: Action }) {
+export default function Header(_props: { onAction: Action; beforeLogout?: () => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const { user, logout } = useCandidateSession();
@@ -15,6 +15,7 @@ export default function Header(_props: { onAction: Action }) {
   const authenticated = keycloakAuth.authenticated;
   const handleLogout = async () => {
     setOpen(false);
+    if (_props.beforeLogout && !await _props.beforeLogout()) return;
     await logout();
     navigate("/");
   };

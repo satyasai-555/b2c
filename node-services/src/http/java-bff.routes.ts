@@ -2,7 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import { isCompactJwt } from "../modules/auth/keycloak.js";
 
 const JAVA_SERVICE_URL = process.env.JAVA_SERVICE_URL?.replace(/\/+$/, "");
-const PROXY_PREFIXES = ["/v1/csrf", "/v1/cv-uploads", "/v1/interview", "/v1/interview-setups", "/v1/jds"];
+const PROXY_PREFIXES = ["/v1/csrf", "/v1/cv-uploads"];
 
 function isProxyPath(path: string) { return PROXY_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)); }
 async function bodyBuffer(request: Request) {
